@@ -1011,12 +1011,28 @@ const templateColorsCache = new Map();
 
 /** Pull a template's real palette out of its CSS file. */
 async function getTemplateColors(tpl) {
-  if (!tpl) return { bg: "#fdf9ee", ink: "#33302a", signature: "#8a5a2e", bgCss: "" };
+  if (!tpl)
+    return {
+      bg: "#fdf9ee", ink: "#33302a", signature: "#8a5a2e", sigPrefix: "",
+      chipBg: "rgba(51,48,42,0.1)", chipInk: "#33302a",
+      dateColor: "rgba(51,48,42,0.65)", lineHeight: 1.65, padLeft: 24,
+      before: null, bgCss: "",
+    };
   if (templateColorsCache.has(tpl.id)) return templateColorsCache.get(tpl.id);
 
   let colors = tpl.isDark
-    ? { bg: "#1a2350", ink: "#e9edff", signature: "#ffd583", bgCss: "" }
-    : { bg: "#fdf9ee", ink: "#33302a", signature: "#8a5a2e", bgCss: "" };
+    ? {
+        bg: "#1a2350", ink: "#e9edff", signature: "#ffd583", sigPrefix: "",
+        chipBg: "rgba(255,255,255,0.1)", chipInk: "#e9edff",
+        dateColor: "rgba(233,237,255,0.6)", lineHeight: 1.65, padLeft: 24,
+        before: null, bgCss: "",
+      }
+    : {
+        bg: "#fdf9ee", ink: "#33302a", signature: "#8a5a2e", sigPrefix: "",
+        chipBg: "rgba(51,48,42,0.1)", chipInk: "#33302a",
+        dateColor: "rgba(51,48,42,0.65)", lineHeight: 1.65, padLeft: 24,
+        before: null, bgCss: "",
+      };
   try {
     const css = await (await fetch(tpl.cssPath)).text();
     const block = css.match(/\.card-surface\s*\{([^}]*)\}/);
@@ -1030,11 +1046,48 @@ async function getTemplateColors(tpl) {
       const inkValue = block[1].match(/(?:^|[;\s])color\s*:\s*([^;]+);/m)?.[1];
       const inkToken = inkValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
       if (inkToken) colors.ink = inkToken[0];
+      const padLeftValue = block[1].match(/padding-left\s*:\s*(\d+(?:\.\d+)?)px/)?.[1];
+      if (padLeftValue) colors.padLeft = parseFloat(padLeftValue);
     }
     const sigBlock = css.match(/\.card-signature\s*\{([^}]*)\}/);
     const sigValue = sigBlock?.[1].match(/(?:^|[;\s])color\s*:\s*([^;]+);/m)?.[1];
     const sigToken = sigValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
     if (sigToken) colors.signature = sigToken[0];
+    const sigBefore = css.match(/\.card-signature::before\s*\{([^}]*)\}/);
+    const sigPrefix = sigBefore?.[1].match(/content\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (sigPrefix) colors.sigPrefix = sigPrefix[1];
+
+    const chipBlock = css.match(/\.card-tag-chip\s*\{([^}]*)\}/);
+    if (chipBlock) {
+      const chipBgValue = chipBlock[1].match(/background[^:;]*:\s*([^;]+);/i)?.[1];
+      if (chipBgValue) colors.chipBg = chipBgValue.trim();
+      const chipInkValue = chipBlock[1].match(/(?:^|[;\s])color\s*:\s*([^;]+);/m)?.[1];
+      const chipInkToken = chipInkValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
+      if (chipInkToken) colors.chipInk = chipInkToken[0];
+    }
+
+    const dateBlock = css.match(/\.card-date\s*\{([^}]*)\}/);
+    const dateColorValue = dateBlock?.[1].match(/(?:^|[;\s])color\s*:\s*([^;]+);/m)?.[1];
+    const dateColorToken = dateColorValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
+    if (dateColorToken) colors.dateColor = dateColorToken[0];
+
+    const bodyBlock = css.match(/\.card-body\s*\{([^}]*)\}/);
+    const lineHeightValue = bodyBlock?.[1].match(/line-height\s*:\s*([0-9.]+)/)?.[1];
+    if (lineHeightValue) colors.lineHeight = parseFloat(lineHeightValue);
+
+    // top decoration declared by the template via .card-surface::before
+    const beforeBlock = css.match(/\.card-surface::before\s*\{([^}]*)\}/);
+    if (beforeBlock) {
+      const contentMatch = beforeBlock[1].match(/content\s*:\s*"((?:[^"\\]|\\.)*)"/);
+      const decoColorValue = beforeBlock[1].match(/(?:^|[;\s])(?:background|color)\s*:\s*([^;]+);/m)?.[1];
+      const decoColorToken = decoColorValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
+      const leftValue = beforeBlock[1].match(/left\s*:\s*(\d+(?:\.\d+)?)px/)?.[1];
+      colors.before = {
+        content: contentMatch ? contentMatch[1] : "",
+        color: decoColorToken ? decoColorToken[0] : null,
+        left: leftValue ? parseFloat(leftValue) : null,
+      };
+    }
   } catch {
     /* keep the fallback colors */
   }
@@ -1052,16 +1105,30 @@ function roundedRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** Word-wrap for mixed Latin/CJK text (any character may end a CJK line). */
+/**
+ * Word-wrap for mixed Latin/CJK text: breaks at spaces when there is one
+ * (so English words stay intact), per character when there is none (CJK),
+ * and preserves the writer's blank lines.
+ */
 function wrapCanvasText(ctx, text, maxWidth) {
   const lines = [];
   for (const paragraph of String(text).split("\n")) {
     let line = "";
+    let lastSpace = -1; // index of the last breakable space within `line`
     for (const ch of paragraph) {
-      if (line && ctx.measureText(line + ch).width > maxWidth) {
-        lines.push(line.trimEnd());
-        line = ch === " " ? "" : ch;
+      const fits = ctx.measureText(line + ch).width <= maxWidth;
+      if (line && !fits) {
+        // overflow → break at the last space if there is one, else hard-break
+        if (lastSpace > 0) {
+          lines.push(line.slice(0, lastSpace).trimEnd());
+          line = line.slice(lastSpace + 1) + ch;
+        } else {
+          lines.push(line);
+          line = ch === " " ? "" : ch;
+        }
+        lastSpace = -1;
       } else {
+        if (ch === " ") lastSpace = line.length;
         line += ch;
       }
     }
@@ -1074,13 +1141,33 @@ const CARD_IMAGE_W = 560; // 1:1 with the on-screen design size
 const CARD_IMAGE_H = 420;
 const CARD_IMAGE_SCALE = 4; // exports a crisp 2240×1680 PNG
 
+function withAlpha(color, alpha) {
+  const hex = String(color).match(/^#([0-9a-fA-F]{6})$/);
+  if (!hex) return color;
+  const n = parseInt(hex[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+function isDarkColor(color) {
+  const hex = String(color).match(/^#([0-9a-fA-F]{6})$/);
+  if (!hex) return false;
+  const n = parseInt(hex[1], 16);
+  const lum =
+    (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum < 0.4;
+}
+
 /** Paint the card in 560×420 space (ctx may be pre-scaled for export). */
 function drawCardCanvas(ctx, card, colors) {
   const W = CARD_IMAGE_W;
   const H = CARD_IMAGE_H;
-  const padX = 24;
+  const padLeft = colors.padLeft ?? 24;
+  const padRight = 24;
+  const padTop = 26;
+  const padBottom = 20;
   const fontStack = 'Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif';
 
+  // rounded postcard background + border, everything clipped inside like the DOM
   roundedRectPath(ctx, 0, 0, W, H, 18);
   ctx.fillStyle = colors.bg;
   ctx.fill();
@@ -1088,57 +1175,118 @@ function drawCardCanvas(ctx, card, colors) {
   ctx.globalAlpha = 0.22;
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = colors.ink;
+  ctx.save();
+  roundedRectPath(ctx, 0, 0, W, H, 18);
+  ctx.clip();
 
-  // Little envelope mark, top-right (clear of the message block)
-  ctx.font = `18px ${fontStack}`;
-  ctx.fillText("💌", W - padX - 22, 22);
+  // subtle star field for dark gradient templates (e.g. Midnight Stars)
+  if (colors.bgCss.includes("radial-gradient") && isDarkColor(colors.bg)) {
+    ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 40; i++) {
+      ctx.globalAlpha = 0.3 + Math.random() * 0.55;
+      ctx.beginPath();
+      ctx.arc(Math.random() * W, Math.random() * H, 0.4 + Math.random() * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
 
-  // Message — same font-size mode the writer/receiver see on screen
-  const maxTextWidth = W - padX * 2;
-  const maxBlockHeight = H - 52 - 64; // top zone + footer zone
+  // template decoration from .card-surface::before (glyph or margin line)
+  const deco = colors.before;
+  ctx.textBaseline = "top";
+  if (deco?.content) {
+    ctx.fillStyle = deco.color || colors.ink;
+    ctx.font = `14px ${fontStack}`;
+    ctx.textAlign = "right";
+    ctx.fillText(deco.content, W - 18, 14);
+    ctx.textAlign = "left";
+  } else if (deco && deco.left != null && deco.color) {
+    ctx.fillStyle = deco.color; // vertical margin line (e.g. Minimal Paper)
+    ctx.fillRect(deco.left, 0, 1, H);
+  }
+
+  // bottom stack: tag chips → sender note → signature + time imprint
   const message = normalizeBreaks(card.message);
-  let fontSize = resolveFontSize(message, card.font_size ?? "auto");
-  let lines = [];
-  for (;;) {
-    ctx.font = `500 ${fontSize}px ${fontStack}`;
-    const lineHeight = Math.round(fontSize * 1.65);
-    lines = wrapCanvasText(ctx, message, maxTextWidth);
-    if (lines.length * lineHeight <= maxBlockHeight || fontSize <= 13) break;
-    fontSize -= 1;
-  }
-  let y = 44;
-  for (const line of lines) {
-    ctx.fillText(line, padX, y);
-    y += Math.round(fontSize * 1.65);
+  const tags = card.target_tags ?? [];
+  const senderTags = card.sender_tags ?? [];
+  const sigTop = H - padBottom - 15;
+  const noteTop = senderTags.length ? sigTop - 22 : null;
+  const stackTop = noteTop ?? sigTop;
+
+  if (tags.length) {
+    ctx.font = `600 11px ${fontStack}`;
+    let cx = padLeft;
+    let cy = stackTop - 10 - 20;
+    for (const key of tags) {
+      const label = `#${t(`tag.${key}`)}`;
+      const chipW = ctx.measureText(label).width + 16;
+      if (cx + chipW > W - padRight) {
+        cx = padLeft;
+        cy += 26;
+      }
+      roundedRectPath(ctx, cx, cy, chipW, 20, 10);
+      ctx.fillStyle = colors.chipBg;
+      ctx.fill();
+      ctx.fillStyle = colors.chipInk;
+      ctx.fillText(label, cx + 8, cy + 5);
+      cx += chipW + 6;
+    }
   }
 
-  // Footer: sender note, signature, time imprint
-  const baseY = H - 24;
-  const senderTags = card.sender_tags ?? [];
   if (senderTags.length) {
     const joiner = getLang() === "zh-TW" ? "、" : ", ";
     ctx.font = `italic 400 12px ${fontStack}`;
     ctx.globalAlpha = 0.72;
+    ctx.fillStyle = colors.ink;
     ctx.fillText(
       t("card.fromStrangerAlso", {
         tags: senderTags.map((key) => `#${t(`tag.${key}`)}`).join(joiner),
       }),
-      padX,
-      baseY - 36
+      padLeft,
+      noteTop
     );
     ctx.globalAlpha = 1;
   }
+
+  // signature + time imprint, exactly like the on-screen card
   ctx.font = `italic 600 15px ${fontStack}`;
-  ctx.fillText(`— ${card.signature || t("card.anonSignature")}`, padX, baseY);
+  ctx.fillStyle = colors.signature || colors.ink;
+  ctx.fillText(
+    `${colors.sigPrefix ?? ""}${card.signature || t("card.anonSignature")}`,
+    padLeft,
+    sigTop
+  );
 
   ctx.font = `400 11px ${fontStack}`;
-  ctx.globalAlpha = 0.7;
-  ctx.textAlign = "right";
-  ctx.fillText(formatImprint(card.created_at), W - padX, baseY);
-  ctx.textAlign = "left";
   ctx.globalAlpha = 1;
+  ctx.fillStyle = colors.dateColor || withAlpha(colors.ink, 0.65);
+  ctx.textAlign = "right";
+  ctx.fillText(formatImprint(card.created_at), W - padRight, sigTop);
+  ctx.textAlign = "left";
+
+  // message — same font-size mode the writer/receiver see on screen
+  const maxTextWidth = W - padLeft - padRight;
+  const stackLimit = (tags.length ? stackTop - 10 - 20 : stackTop - 10) - 14;
+  const maxBlockHeight = stackLimit - padTop;
+  let fontSize = resolveFontSize(message, card.font_size ?? "auto");
+  let lines = [];
+  for (;;) {
+    ctx.font = `500 ${fontSize}px ${fontStack}`;
+    const lineHeight = Math.round(fontSize * colors.lineHeight);
+    lines = wrapCanvasText(ctx, message, maxTextWidth);
+    if (lines.length * lineHeight <= maxBlockHeight || fontSize <= 13) break;
+    fontSize -= 1;
+  }
+  ctx.fillStyle = colors.ink;
+  let y = padTop;
+  for (const line of lines) {
+    ctx.fillText(line, padLeft, y);
+    y += Math.round(fontSize * colors.lineHeight);
+  }
+
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "left";
 }
 
 function canvasToBlob(canvas) {
