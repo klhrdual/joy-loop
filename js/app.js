@@ -390,9 +390,9 @@ function observeCardFrames() {
  * Tag pills
  * ------------------------------------------------------------------ */
 
-function renderTagGroup(container, selectedSet, onToggle) {
+function renderTagGroup(container, tagList, selectedSet, onToggle) {
   container.innerHTML = "";
-  for (const key of AVAILABLE_TAGS) {
+  for (const key of tagList) {
     const pill = document.createElement("button");
     pill.type = "button";
     pill.className = "pill";
@@ -501,8 +501,8 @@ function refreshVibeUi() {
 function goFromVibeToWrite() {
   state.targetRoles = new Set(state.vibeRoles);
   state.targetStates = new Set(state.vibeStates);
-  renderTagGroup(dom.targetRoleTags, state.targetRoles, toggleTargetRole);
-  renderTagGroup(dom.targetStateTags, state.targetStates, toggleTargetState);
+  renderTagGroup(dom.targetRoleTags, ROLE_TAGS, state.targetRoles, toggleTargetRole);
+  renderTagGroup(dom.targetStateTags, STATE_TAGS, state.targetStates, toggleTargetState);
   refreshAnyoneQuick();
   goToStep(2);
 }
@@ -1290,10 +1290,10 @@ function handleLanguageChange() {
     state.cardLang = getLang(); // keep the card language in step with the UI
     dom.cardLangSelect.value = state.cardLang;
   }
-  renderTagGroup(dom.vibeRoleTags, state.vibeRoles, toggleVibeRole);
-  renderTagGroup(dom.vibeStateTags, state.vibeStates, toggleVibeState);
-  renderTagGroup(dom.targetRoleTags, state.targetRoles, toggleTargetRole);
-  renderTagGroup(dom.targetStateTags, state.targetStates, toggleTargetState);
+  renderTagGroup(dom.vibeRoleTags, ROLE_TAGS, state.vibeRoles, toggleVibeRole);
+  renderTagGroup(dom.vibeStateTags, STATE_TAGS, state.vibeStates, toggleVibeState);
+  renderTagGroup(dom.targetRoleTags, ROLE_TAGS, state.targetRoles, toggleTargetRole);
+  renderTagGroup(dom.targetStateTags, STATE_TAGS, state.targetStates, toggleTargetState);
   refreshAnyoneQuick();
   renderTemplateGrid();
   refreshLangSuggest();
@@ -1395,10 +1395,10 @@ async function init() {
 
   restoreDraft(); // bring back an unsent draft after a page reload
 
-  renderTagGroup(dom.vibeRoleTags, state.vibeRoles, toggleVibeRole);
-  renderTagGroup(dom.vibeStateTags, state.vibeStates, toggleVibeState);
-  renderTagGroup(dom.targetRoleTags, state.targetRoles, toggleTargetRole);
-  renderTagGroup(dom.targetStateTags, state.targetStates, toggleTargetState);
+  renderTagGroup(dom.vibeRoleTags, ROLE_TAGS, state.vibeRoles, toggleVibeRole);
+  renderTagGroup(dom.vibeStateTags, STATE_TAGS, state.vibeStates, toggleVibeState);
+  renderTagGroup(dom.targetRoleTags, ROLE_TAGS, state.targetRoles, toggleTargetRole);
+  renderTagGroup(dom.targetStateTags, STATE_TAGS, state.targetStates, toggleTargetState);
   refreshAnyoneQuick();
   renderTemplateGrid();
   refreshPreview();
