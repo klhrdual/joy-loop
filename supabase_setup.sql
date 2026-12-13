@@ -63,6 +63,8 @@ create table if not exists public.cards (
                  check (sender_tags = '{}' or public.is_valid_tag_set(sender_tags)),
   language       text not null default 'en'
                  check (char_length(language) between 2 and 10),
+  font_size      text not null default 'auto'
+                 check (font_size in ('auto', 'sm', 'md', 'lg')),
   template_id    text not null default 'minimal-paper'
                  check (char_length(template_id) between 1 and 80),
   warmth_count   integer not null default 0
@@ -81,6 +83,7 @@ comment on table public.cards is
 -- ----------------------------------------------------------------------------
 alter table public.cards add column if not exists sender_tags text[] not null default '{}';
 alter table public.cards add column if not exists language text not null default 'en';
+alter table public.cards add column if not exists font_size text not null default 'auto';
 
 do $$
 begin
@@ -114,6 +117,15 @@ begin
     alter table public.cards
       add constraint cards_language_check
       check (char_length(language) between 2 and 10);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'cards_font_size_check' and conrelid = 'public.cards'::regclass
+  ) then
+    alter table public.cards
+      add constraint cards_font_size_check
+      check (font_size in ('auto', 'sm', 'md', 'lg'));
   end if;
 end $$;
 
@@ -149,6 +161,7 @@ create policy "cards_insert_public"
     and public.is_valid_tag_set(target_tags)
     and (sender_tags = '{}' or public.is_valid_tag_set(sender_tags))
     and char_length(language) between 2 and 10
+    and font_size in ('auto', 'sm', 'md', 'lg')
     and char_length(template_id) between 1 and 80
   );
 
@@ -342,8 +355,8 @@ grant execute on function public.send_warmth(uuid) to anon, authenticated;
 --    re-running is safe. Existing v1 rows receive language = 'en'
 --    through the column default above.
 -- ----------------------------------------------------------------------------
-insert into public.cards (message, signature, target_tags, sender_tags, language, template_id, warmth_count, received_count)
-select v.message, v.signature, v.tags, '{}'::text[], 'en', v.template_id, v.warmth, 0
+insert into public.cards (message, signature, target_tags, sender_tags, language, font_size, template_id, warmth_count, received_count)
+select v.message, v.signature, v.tags, '{}'::text[], 'en', 'auto', v.template_id, v.warmth, 0
 from (values
   (
     'To everyone staring at flashcards right now: your worth was never a grade. Breathe, drink some water, and trust the hours you already put in. You are closer than you think.',

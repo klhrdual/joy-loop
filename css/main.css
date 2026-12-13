@@ -346,6 +346,7 @@ textarea,
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+  font-size: 16px; /* ≥16px computed → iOS Safari won't zoom on focus */
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -652,9 +653,57 @@ textarea:focus,
 }
 
 /* Card language picker (Step 2) */
+.lang-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .lang-select {
   max-width: 240px;
   cursor: pointer;
+}
+
+.lang-suggest {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.2s;
+}
+
+.lang-suggest:active {
+  transform: scale(0.96);
+}
+
+/* Reader-side font size tool (Step 3) */
+.reader-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.reader-label {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.reader-select {
+  width: auto;
+  min-width: 150px;
+}
+
+.font-size-field .lang-select {
+  max-width: 240px;
 }
 
 /* Gentle note under the received card's signature */

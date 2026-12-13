@@ -112,10 +112,13 @@
 
             <div class="field">
               <label class="field-label" for="cardLangSelect" data-i18n="step2.langLabel">Card language</label>
-              <select class="text-input lang-select" id="cardLangSelect">
-                <option value="en">English</option>
-                <option value="zh-TW">繁體中文</option>
-              </select>
+              <div class="lang-row">
+                <select class="text-input lang-select" id="cardLangSelect">
+                  <option value="en">English</option>
+                  <option value="zh-TW">繁體中文</option>
+                </select>
+                <button type="button" class="lang-suggest" id="langSuggestBtn" hidden></button>
+              </div>
             </div>
 
             <div class="field">
@@ -137,6 +140,15 @@
 
           <aside class="compose-preview" aria-labelledby="previewTitle">
             <h3 class="field-title" id="previewTitle" data-i18n="step2.previewTitle">Live preview</h3>
+            <div class="field font-size-field">
+              <label class="field-label" for="fontSizeSelect" data-i18n="fontSize.label">Font size</label>
+              <select class="text-input lang-select" id="fontSizeSelect">
+                <option value="auto" data-i18n="fontSize.auto">Auto</option>
+                <option value="sm" data-i18n="fontSize.sm">Small</option>
+                <option value="md" data-i18n="fontSize.md">Medium</option>
+                <option value="lg" data-i18n="fontSize.lg">Large</option>
+              </select>
+            </div>
             <div class="card-frame" id="cardPreview">
               <div class="card-scaler">
                 <article class="card-surface" aria-label="Card preview">
@@ -166,6 +178,16 @@
         <p class="step-subtitle" data-i18n="step3.subtitle">A stranger left this for someone like you.</p>
 
         <p class="lang-hint" id="langHint" hidden></p>
+
+        <div class="reader-tools" id="readerTools" hidden>
+          <label class="reader-label" for="readerFontSelect" data-i18n="fontSize.label">Font size</label>
+          <select class="text-input reader-select" id="readerFontSelect">
+            <option value="auto" data-i18n="fontSize.auto">Auto</option>
+            <option value="sm" data-i18n="fontSize.sm">Small</option>
+            <option value="md" data-i18n="fontSize.md">Medium</option>
+            <option value="lg" data-i18n="fontSize.lg">Large</option>
+          </select>
+        </div>
 
         <div class="receive-area">
           <div class="flip-stage" id="flipStage">

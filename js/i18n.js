@@ -57,6 +57,13 @@ const DICTS = {
     "step2.errTooShort": "A few more words, please — at least 15 characters. 💌",
     "step2.errTooRepetitive": "That looks like a test run — write something from the heart. 💌",
     "step2.langLabel": "Card language",
+    "step2.langSuggestTo": "Switch to {lang}",
+
+    "fontSize.label": "Font size",
+    "fontSize.auto": "Auto",
+    "fontSize.sm": "Small",
+    "fontSize.md": "Medium",
+    "fontSize.lg": "Large",
     "step2.errTarget": "Pick at least one tag for who it's for.",
 
     "step3.title": "You've got mail!",
@@ -98,6 +105,8 @@ const DICTS = {
     "time.lateNight": "Late Night",
     "langName.en": "English",
     "langName.zh-TW": "Traditional Chinese",
+    "langShort.en": "EN",
+    "langShort.zh-TW": "繁中",
 
     "tag.exam_prep": "Exam Prep",
     "tag.late_night_study": "Late-Night Study",
@@ -147,6 +156,13 @@ const DICTS = {
     "step2.errTooShort": "再多寫幾個字吧——至少 15 個字。💌",
     "step2.errTooRepetitive": "這看起來像隨手測試——寫點真心話吧。💌",
     "step2.langLabel": "卡片語言",
+    "step2.langSuggestTo": "切換為{lang}",
+
+    "fontSize.label": "字體大小",
+    "fontSize.auto": "自動",
+    "fontSize.sm": "精巧",
+    "fontSize.md": "適中",
+    "fontSize.lg": "舒適大字",
     "step2.errTarget": "請至少選擇一個對象標籤。",
 
     "step3.title": "你收到一張卡片！",
@@ -188,6 +204,8 @@ const DICTS = {
     "time.lateNight": "深夜",
     "langName.en": "英文",
     "langName.zh-TW": "繁體中文",
+    "langShort.en": "EN",
+    "langShort.zh-TW": "繁中",
 
     "tag.exam_prep": "準備考試",
     "tag.late_night_study": "熬夜苦讀",

@@ -57,7 +57,7 @@ const DEMO_SEED_CARDS = [
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 3,
-    claim_count: 0,
+    received_count: 0,
     created_at: "2026-12-01T10:00:00Z",
   },
   {
@@ -69,7 +69,7 @@ const DEMO_SEED_CARDS = [
     language: "en",
     template_id: "midnight-stars",
     warmth_count: 5,
-    claim_count: 0,
+    received_count: 0,
     created_at: "2026-12-02T18:30:00Z",
   },
   {
@@ -81,7 +81,7 @@ const DEMO_SEED_CARDS = [
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 2,
-    claim_count: 0,
+    received_count: 0,
     created_at: "2026-12-03T09:15:00Z",
   },
   {
@@ -93,7 +93,7 @@ const DEMO_SEED_CARDS = [
     language: "en",
     template_id: "midnight-stars",
     warmth_count: 4,
-    claim_count: 0,
+    received_count: 0,
     created_at: "2026-12-04T21:05:00Z",
   },
   {
@@ -105,7 +105,7 @@ const DEMO_SEED_CARDS = [
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 6,
-    claim_count: 0,
+    received_count: 0,
     created_at: "2026-12-05T14:40:00Z",
   },
 ];
@@ -196,6 +196,8 @@ const state = {
   receivedCard: null,
   cardLang: "en", // language stamped onto the card being written
   langTouched: false, // true once the writer picks a language manually
+  fontSize: "auto", // writer's font-size mode, stored with the card
+  readerFontSize: null, // reader-side override for the received card
   busy: false,
 };
 
@@ -238,6 +240,10 @@ function cacheDom() {
   dom.langHint = $("#langHint");
   dom.senderNote = $("#senderNote");
   dom.cardLangSelect = $("#cardLangSelect");
+  dom.langSuggestBtn = $("#langSuggestBtn");
+  dom.fontSizeSelect = $("#fontSizeSelect");
+  dom.readerFontSelect = $("#readerFontSelect");
+  dom.readerTools = $("#readerTools");
   dom.toast = $("#toast");
 }
 
@@ -444,8 +450,66 @@ function createTagChip(key) {
   return chip;
 }
 
+/* ------------------------------------------------------------------ *
+ * Line-break & font-size helpers
+ * ------------------------------------------------------------------ */
+
+/** Keep the writer's line breaks, but collapse runs of 4+ newlines. */
+function normalizeBreaks(text) {
+  return String(text ?? "").replace(/\n{4,}/g, "\n\n\n");
+}
+
+const FONT_SIZE_MODES = ["auto", "sm", "md", "lg"];
+
+/** Font size in px for a card body: fixed buckets, or auto by length. */
+function resolveFontSize(message, mode) {
+  if (mode === "sm") return 15;
+  if (mode === "md") return 19;
+  if (mode === "lg") return 23;
+  const len = [...String(message ?? "")].length;
+  if (!len) return 19;
+  if (len <= 60) return 26; // short notes get the big-poster treatment
+  if (len <= 120) return 22;
+  if (len <= 180) return 19;
+  return 17;
+}
+
+/** Apply a font-size mode and ease it down until the text fits the card. */
+function applyBodyFont(bodyEl, message, mode) {
+  let size = resolveFontSize(message, mode);
+  bodyEl.style.fontSize = `${size}px`;
+  let guard = 24;
+  while (guard-- > 0 && size > 13 && bodyEl.scrollHeight > bodyEl.clientHeight + 1) {
+    size -= 1;
+    bodyEl.style.fontSize = `${size}px`;
+  }
+}
+
+/** Gentle "switch language?" hint when the text clearly mismatches the pick. */
+function refreshLangSuggest() {
+  const text = dom.messageInput.value.trim();
+  const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+  let suggestLang = null;
+  if (state.cardLang === "en") {
+    const cjkCount = (text.match(new RegExp(CJK.source, "g")) ?? []).length;
+    if (cjkCount >= 2) suggestLang = "zh-TW";
+  } else if (state.cardLang === "zh-TW") {
+    const latinCount = (text.match(/[A-Za-z]/g) ?? []).length;
+    if (!CJK.test(text) && latinCount >= 6) suggestLang = "en";
+  }
+  if (suggestLang) {
+    dom.langSuggestBtn.dataset.suggestLang = suggestLang;
+    dom.langSuggestBtn.textContent = t("step2.langSuggestTo", {
+      lang: t(`langShort.${suggestLang}`),
+    });
+    dom.langSuggestBtn.hidden = false;
+  } else {
+    dom.langSuggestBtn.hidden = true;
+  }
+}
+
 function refreshPreview() {
-  const message = dom.messageInput.value;
+  const message = normalizeBreaks(dom.messageInput.value);
   if (message.trim()) {
     dom.previewBody.textContent = message;
     dom.previewBody.classList.remove("is-hint");
@@ -453,6 +517,11 @@ function refreshPreview() {
     dom.previewBody.textContent = t("step2.previewHint");
     dom.previewBody.classList.add("is-hint");
   }
+  applyBodyFont(
+    dom.previewBody,
+    message.trim() ? message : t("step2.previewHint"),
+    state.fontSize
+  );
 
   dom.previewSignature.textContent =
     dom.signatureInput.value.trim() || t("card.anonSignature");
@@ -479,7 +548,10 @@ function goToStep(step) {
     item.classList.toggle("is-current", n === step);
     item.classList.toggle("is-done", n < step);
   });
-  if (step === 2) applyTemplate(state.templateId); // preview wears the writer's paper
+  if (step === 2) {
+    applyTemplate(state.templateId); // preview wears the writer's paper
+    refreshPreview(); // re-measure the font once the frame is visible
+  }
   fitCardFrames(); // frames may have been hidden (width 0) until now
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -490,7 +562,7 @@ function goToStep(step) {
 
 async function handleSubmit() {
   if (state.busy) return;
-  const message = dom.messageInput.value.trim();
+  const message = normalizeBreaks(dom.messageInput.value.trim());
   if (!message) {
     showToast(t("step2.errEmpty"));
     dom.messageInput.focus();
@@ -560,6 +632,7 @@ async function insertCard(message) {
       target_tags: [...state.targetTags],
       sender_tags: [...state.vibeTags],
       language: state.cardLang,
+      font_size: state.fontSize,
       template_id: state.templateId,
     })
     .select("id")
@@ -676,6 +749,7 @@ function showStep3(card) {
     dom.warmthBtn.hidden = true;
     dom.downloadImageBtn.hidden = true;
     dom.langHint.hidden = true;
+    dom.readerTools.hidden = true;
     return;
   }
   dom.flipStage.hidden = false;
@@ -683,6 +757,7 @@ function showStep3(card) {
   dom.step3Actions.hidden = false;
   dom.warmthBtn.hidden = false;
   dom.downloadImageBtn.hidden = false;
+  dom.readerTools.hidden = false;
 
   applyTemplate(card.template_id); // the received card wears its own paper
   renderReceivedCardFields(card);
@@ -691,7 +766,12 @@ function showStep3(card) {
 }
 
 function renderReceivedCardFields(card) {
-  dom.receivedBody.textContent = card.message;
+  const message = normalizeBreaks(card.message);
+  dom.receivedBody.textContent = message;
+  const cardFontSize = FONT_SIZE_MODES.includes(card.font_size) ? card.font_size : "auto";
+  state.readerFontSize = null; // each new card starts from the sender's setting
+  dom.readerFontSelect.value = cardFontSize;
+  applyBodyFont(dom.receivedBody, message, cardFontSize);
   dom.receivedSignature.textContent = card.signature || t("card.anonSignature");
 
   // Time imprint: "Written 2 days ago · Late Night" / "寫於 2 天前的深夜"
@@ -809,7 +889,7 @@ function restoreDraft() {
   dom.charCount.textContent = `${dom.messageInput.value.length} / ${MAX_MESSAGE_LENGTH}`;
   dom.charCount.classList.toggle(
     "is-warning",
-    dom.messageInput.value.length >= MAX_MESSAGE_LENGTH - 30
+    dom.messageInput.value.length > MAX_MESSAGE_LENGTH - 25
   );
 }
 
@@ -873,18 +953,18 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines;
 }
 
-const CARD_IMAGE_W = 1080;
-const CARD_IMAGE_H = 810; // classic postcard ratio (4:3)
-const CARD_IMAGE_SCALE = 2; // 2× export resolution
+const CARD_IMAGE_W = 560; // 1:1 with the on-screen design size
+const CARD_IMAGE_H = 420;
+const CARD_IMAGE_SCALE = 4; // exports a crisp 2240×1680 PNG
 
-/** Paint the card into a 1080×810 coordinate space (ctx may be pre-scaled). */
+/** Paint the card in 560×420 space (ctx may be pre-scaled for export). */
 function drawCardCanvas(ctx, card, colors) {
   const W = CARD_IMAGE_W;
   const H = CARD_IMAGE_H;
-  const pad = 80;
+  const padX = 24;
   const fontStack = 'Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif';
 
-  roundedRectPath(ctx, 0, 0, W, H, 48);
+  roundedRectPath(ctx, 0, 0, W, H, 18);
   ctx.fillStyle = colors.bg;
   ctx.fill();
   ctx.strokeStyle = colors.ink;
@@ -894,51 +974,52 @@ function drawCardCanvas(ctx, card, colors) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = colors.ink;
 
-  // Little envelope mark, top-right
-  ctx.font = `40px ${fontStack}`;
-  ctx.fillText("💌", W - pad - 44, pad + 28);
+  // Little envelope mark, top-right (clear of the message block)
+  ctx.font = `18px ${fontStack}`;
+  ctx.fillText("💌", W - padX - 22, 22);
 
-  // Message — shrink slightly when it is very long
-  const maxTextWidth = W - pad * 2;
-  let fontSize = 30;
-  let lineHeight = 48;
+  // Message — same font-size mode the writer/receiver see on screen
+  const maxTextWidth = W - padX * 2;
+  const maxBlockHeight = H - 52 - 64; // top zone + footer zone
+  const message = normalizeBreaks(card.message);
+  let fontSize = resolveFontSize(message, card.font_size ?? "auto");
   let lines = [];
   for (;;) {
     ctx.font = `500 ${fontSize}px ${fontStack}`;
-    lineHeight = Math.round(fontSize * 1.6);
-    lines = wrapCanvasText(ctx, card.message, maxTextWidth);
-    if (lines.length * lineHeight <= H * 0.52 || fontSize <= 20) break;
-    fontSize -= 2;
+    const lineHeight = Math.round(fontSize * 1.65);
+    lines = wrapCanvasText(ctx, message, maxTextWidth);
+    if (lines.length * lineHeight <= maxBlockHeight || fontSize <= 13) break;
+    fontSize -= 1;
   }
-  let y = pad + 72;
+  let y = 44;
   for (const line of lines) {
-    ctx.fillText(line, pad, y);
-    y += lineHeight;
+    ctx.fillText(line, padX, y);
+    y += Math.round(fontSize * 1.65);
   }
 
   // Footer: sender note, signature, time imprint
-  const baseY = H - pad;
+  const baseY = H - 24;
   const senderTags = card.sender_tags ?? [];
   if (senderTags.length) {
     const joiner = getLang() === "zh-TW" ? "、" : ", ";
-    ctx.font = `italic 400 22px ${fontStack}`;
+    ctx.font = `italic 400 12px ${fontStack}`;
     ctx.globalAlpha = 0.72;
     ctx.fillText(
       t("card.fromStrangerAlso", {
         tags: senderTags.map((key) => `#${t(`tag.${key}`)}`).join(joiner),
       }),
-      pad,
-      baseY - 78
+      padX,
+      baseY - 36
     );
     ctx.globalAlpha = 1;
   }
-  ctx.font = `italic 600 28px ${fontStack}`;
-  ctx.fillText(`— ${card.signature || t("card.anonSignature")}`, pad, baseY);
+  ctx.font = `italic 600 15px ${fontStack}`;
+  ctx.fillText(`— ${card.signature || t("card.anonSignature")}`, padX, baseY);
 
-  ctx.font = `400 22px ${fontStack}`;
+  ctx.font = `400 11px ${fontStack}`;
   ctx.globalAlpha = 0.7;
   ctx.textAlign = "right";
-  ctx.fillText(formatImprint(card.created_at), W - pad, baseY);
+  ctx.fillText(formatImprint(card.created_at), W - padX, baseY);
   ctx.textAlign = "left";
   ctx.globalAlpha = 1;
 }
@@ -1055,8 +1136,12 @@ function handleAnother() {
   dom.charCount.classList.remove("is-warning");
   clearDraft();
   state.langTouched = false;
-  state.cardLang = "en";
-  dom.cardLangSelect.value = "en";
+  state.cardLang = getLang(); // follow the UI language again
+  dom.cardLangSelect.value = state.cardLang;
+  state.fontSize = "auto";
+  dom.fontSizeSelect.value = "auto";
+  state.readerFontSize = null;
+  refreshLangSuggest();
   refreshPreview();
   goToStep(1);
   refreshSubmitButton();
@@ -1124,9 +1209,14 @@ function showToast(message) {
 }
 
 function handleLanguageChange() {
+  if (!state.langTouched) {
+    state.cardLang = getLang(); // keep the card language in step with the UI
+    dom.cardLangSelect.value = state.cardLang;
+  }
   renderTagGroup(dom.vibeTags, state.vibeTags, toggleVibeTag);
   renderTagGroup(dom.targetTags, state.targetTags, toggleTargetTag);
   renderTemplateGrid();
+  refreshLangSuggest();
   refreshPreview();
   refreshVibeUi();
   refreshSubmitButton();
@@ -1152,12 +1242,13 @@ function bindEvents() {
     dom.charCount.textContent = `${dom.messageInput.value.length} / ${MAX_MESSAGE_LENGTH}`;
     dom.charCount.classList.toggle(
       "is-warning",
-      dom.messageInput.value.length >= MAX_MESSAGE_LENGTH - 30
+      dom.messageInput.value.length > MAX_MESSAGE_LENGTH - 25 // fewer than 25 left
     );
     if (!state.langTouched) {
       state.cardLang = detectLanguage(dom.messageInput.value);
       dom.cardLangSelect.value = state.cardLang;
     }
+    refreshLangSuggest();
     saveDraft();
     refreshPreview();
     refreshSubmitButton();
@@ -1171,6 +1262,32 @@ function bindEvents() {
   dom.cardLangSelect.addEventListener("change", () => {
     state.cardLang = dom.cardLangSelect.value;
     state.langTouched = true; // respect the writer's manual choice
+    refreshLangSuggest();
+  });
+
+  dom.langSuggestBtn.addEventListener("click", () => {
+    const target = dom.langSuggestBtn.dataset.suggestLang;
+    if (!target) return;
+    state.cardLang = target;
+    dom.cardLangSelect.value = target;
+    state.langTouched = true; // the writer made a conscious choice
+    refreshLangSuggest();
+  });
+
+  dom.fontSizeSelect.addEventListener("change", () => {
+    state.fontSize = dom.fontSizeSelect.value;
+    refreshPreview();
+  });
+
+  dom.readerFontSelect.addEventListener("change", () => {
+    state.readerFontSize = dom.readerFontSelect.value;
+    if (state.receivedCard) {
+      applyBodyFont(
+        dom.receivedBody,
+        normalizeBreaks(state.receivedCard.message),
+        state.readerFontSize
+      );
+    }
   });
 
   dom.downloadImageBtn.addEventListener("click", downloadCard);
@@ -1179,6 +1296,8 @@ function bindEvents() {
 async function init() {
   cacheDom();
   initI18n();
+  state.cardLang = getLang(); // card language follows the UI until locked
+  dom.cardLangSelect.value = state.cardLang;
   bindEvents();
   observeCardFrames();
   startCooldownTicker();
