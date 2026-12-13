@@ -30,14 +30,14 @@
 
 .card-body {
   font-family: Georgia, "Times New Roman", "Noto Serif TC", serif;
-  font-size: 1.02rem;
+  font-size: 17px; /* px, not rem — immune to browser font-size settings */
   line-height: 1.7;
   letter-spacing: 0.01em;
 }
 
 .card-signature {
   font-family: Georgia, "Times New Roman", "Noto Serif TC", serif;
-  font-size: 1rem;
+  font-size: 16px;
   color: #8a5a2e;
 }
 
@@ -47,7 +47,7 @@
 
 .card-date {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 0.74rem;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(70, 63, 50, 0.55);

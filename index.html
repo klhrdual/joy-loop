@@ -138,14 +138,16 @@
           <aside class="compose-preview" aria-labelledby="previewTitle">
             <h3 class="field-title" id="previewTitle" data-i18n="step2.previewTitle">Live preview</h3>
             <div class="card-frame" id="cardPreview">
-              <article class="card-surface" aria-label="Card preview">
-                <div class="card-body is-hint" id="previewBody"></div>
-                <div class="card-tags" id="previewTags"></div>
-                <footer class="card-foot">
-                  <span class="card-signature" id="previewSignature"></span>
-                  <span class="card-date" id="previewDate"></span>
-                </footer>
-              </article>
+              <div class="card-scaler">
+                <article class="card-surface" aria-label="Card preview">
+                  <div class="card-body is-hint" id="previewBody"></div>
+                  <div class="card-tags" id="previewTags"></div>
+                  <footer class="card-foot">
+                    <span class="card-signature" id="previewSignature"></span>
+                    <span class="card-date" id="previewDate"></span>
+                  </footer>
+                </article>
+              </div>
             </div>
           </aside>
         </div>
@@ -176,15 +178,17 @@
                 </button>
               </div>
               <div class="flip-face flip-face--card card-frame">
-                <article class="card-surface" id="receivedSurface" tabindex="-1" aria-label="A card from a stranger">
-                  <div class="card-body" id="receivedBody"></div>
-                  <div class="card-tags" id="receivedTags"></div>
-                  <p class="card-sender-note" id="senderNote" hidden></p>
-                  <footer class="card-foot">
-                    <span class="card-signature" id="receivedSignature"></span>
-                    <span class="card-date" id="receivedDate"></span>
-                  </footer>
-                </article>
+                <div class="card-scaler">
+                  <article class="card-surface" id="receivedSurface" tabindex="-1" aria-label="A card from a stranger">
+                    <div class="card-body" id="receivedBody"></div>
+                    <div class="card-tags" id="receivedTags"></div>
+                    <p class="card-sender-note" id="senderNote" hidden></p>
+                    <footer class="card-foot">
+                      <span class="card-signature" id="receivedSignature"></span>
+                      <span class="card-date" id="receivedDate"></span>
+                    </footer>
+                  </article>
+                </div>
               </div>
             </div>
           </div>
@@ -196,7 +200,7 @@
 
           <div class="step-actions step-actions--triple" id="step3Actions">
             <button type="button" class="btn btn-warm" id="warmthBtn" data-i18n="step3.warmth">Send Warmth ❤️</button>
-            <button type="button" class="btn btn-ghost" id="saveImageBtn" data-i18n="step3.saveImage">Save Image 🖼️</button>
+            <button type="button" class="btn btn-ghost" id="downloadImageBtn" data-i18n="step3.downloadImage">Download Image 🖼️</button>
             <button type="button" class="btn btn-ghost" id="anotherBtn" data-i18n="step3.again">Write another</button>
           </div>
         </div>

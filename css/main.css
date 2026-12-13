@@ -437,10 +437,28 @@ textarea:focus,
 
 /* ---------- 9. Card frame (postcard ratio) ---------- */
 .card-frame {
-  min-height: 240px;
+  position: relative;
+  aspect-ratio: 4 / 3; /* fixed postcard ratio at every screen size */
   border-radius: var(--radius);
   background: var(--bg-soft);
   box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+
+/* Fixed 560×420 design size, scaled to fit its frame by js/app.js —
+   identical line wrapping and proportions on phones and desktops. */
+.card-scaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 560px; /* keep in sync with CARD_BASE_W in js/app.js */
+  height: 420px; /* = 560 × 3/4 */
+  transform-origin: top left;
+  opacity: 0; /* hidden until js/app.js fits the scale */
+}
+
+.card-scaler[data-fitted] {
+  opacity: 1;
 }
 
 /* :where() keeps specificity at (0,1,0) so templates can override everything */
@@ -451,13 +469,18 @@ textarea:focus,
   gap: 12px;
   width: 100%;
   height: 100%;
-  min-height: inherit;
   padding: 26px 24px 20px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: inherit;
   background: var(--bg-soft);
   color: var(--ink);
+  /* Isolate the card from browser & system settings */
+  color-scheme: light; /* ignore system dark mode inside the card */
+  -webkit-text-size-adjust: 100%; /* ignore font-boosting */
+  text-size-adjust: 100%;
+  font-family: var(--font-sans);
+  line-height: 1.6;
 }
 
 .has-dark-card .card-frame {
@@ -468,7 +491,7 @@ textarea:focus,
   flex: 1;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 0.98rem;
+  font-size: 17px; /* px, not rem — immune to browser font-size settings */
   line-height: 1.65;
 }
 
@@ -491,7 +514,7 @@ textarea:focus,
   padding: 3px 10px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.07);
-  font-size: 0.68rem;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -505,11 +528,11 @@ textarea:focus,
 .card-signature {
   font-weight: 600;
   font-style: italic;
-  font-size: 0.92rem;
+  font-size: 15px;
 }
 
 .card-date {
-  font-size: 0.74rem;
+  font-size: 12px;
   letter-spacing: 0.04em;
   opacity: 0.65;
   font-variant-numeric: tabular-nums;
@@ -636,7 +659,7 @@ textarea:focus,
 
 /* Gentle note under the received card's signature */
 .card-sender-note {
-  font-size: 0.78rem;
+  font-size: 12px;
   font-style: italic;
   opacity: 0.72;
   overflow-wrap: anywhere;
@@ -712,7 +735,7 @@ textarea:focus,
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 260px;
+  height: 100%; /* fill the fixed-ratio frame */
   padding: 20px;
   border: 1px dashed #d8c9a8;
   border-radius: inherit;
@@ -809,12 +832,6 @@ textarea:focus,
 }
 
 /* ---------- 15. Larger screens ---------- */
-@media (min-width: 640px) {
-  .card-frame {
-    aspect-ratio: 4 / 3; /* classic postcard ratio */
-  }
-}
-
 @media (min-width: 760px) {
   .step-actions {
     position: static;

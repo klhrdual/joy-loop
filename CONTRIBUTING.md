@@ -66,6 +66,10 @@ a few standard classes:
      or tracking** — system font stacks only.
    - ✅ Keep text readable (aim for WCAG AA contrast) even for 250-character
      messages.
+   - ✅ Use **`px` font sizes inside the card** — cards render at a fixed
+     560×420 design size and are scaled to fit the screen, so `rem`/`em`
+     (which react to browser font-size settings) would break the uniform
+     layout.
    - ✅ Not style anything outside the card classes — page styles live in
      `css/main.css`, and your file is loaded *after* it, so your rules win.
    - ✅ Use **relative paths only** (`./templates/...`), never `/absolute`.

@@ -14,7 +14,8 @@ GitHub Pages (or any static host) and it just works.
 - **Community card templates** — anyone can contribute paper designs via PR
 - **Live preview** — switch stationery while you write
 - **Time & mood imprint** — "Written 2 days ago · Late Night" on every card
-- **Save as image** — export the received card as a PNG via HTML5 Canvas
+- **Download as image** — 2× PNG export via Canvas, with copy/.txt fallback;
+  cards render at a fixed 560×420 design size scaled to any screen
 - **Card language** — auto-detected, manually adjustable, same-language
   matching preferred (cross-language fallback so nobody gets silence)
 - **Thoughtful guards** — anti-fluff message checks, draft autosave,

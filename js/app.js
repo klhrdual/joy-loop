@@ -234,7 +234,7 @@ function cacheDom() {
   dom.step3Actions = $("#step3Actions");
   dom.anotherBtn = $("#anotherBtn");
   dom.warmthBtn = $("#warmthBtn");
-  dom.saveImageBtn = $("#saveImageBtn");
+  dom.downloadImageBtn = $("#downloadImageBtn");
   dom.langHint = $("#langHint");
   dom.senderNote = $("#senderNote");
   dom.cardLangSelect = $("#cardLangSelect");
@@ -339,6 +339,33 @@ function refreshTemplateGridSelection() {
   dom.templateGrid?.querySelectorAll(".template-chip").forEach((chip) => {
     chip.setAttribute("aria-checked", String(chip.dataset.templateId === state.templateId));
   });
+}
+
+/* ------------------------------------------------------------------ *
+ * Card base-size scaling
+ * Every card is laid out at a fixed 560×420 design size and scaled to
+ * fit its frame, so line wrapping and proportions are identical on
+ * phones, tablets and desktops regardless of screen ratio.
+ * ------------------------------------------------------------------ */
+
+const CARD_BASE_W = 560; // design width — keep in sync with .card-scaler in css/main.css
+
+function fitCardFrames() {
+  document.querySelectorAll(".card-frame").forEach((frame) => {
+    const scaler = frame.querySelector(".card-scaler");
+    if (!scaler || !frame.clientWidth) return; // hidden → nothing to fit yet
+    scaler.style.transform = `scale(${frame.clientWidth / CARD_BASE_W})`;
+    scaler.dataset.fitted = "true";
+  });
+}
+
+function observeCardFrames() {
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(fitCardFrames);
+    document.querySelectorAll(".card-frame").forEach((frame) => observer.observe(frame));
+  }
+  window.addEventListener("resize", fitCardFrames);
+  fitCardFrames();
 }
 
 /* ------------------------------------------------------------------ *
@@ -453,6 +480,7 @@ function goToStep(step) {
     item.classList.toggle("is-done", n < step);
   });
   if (step === 2) applyTemplate(state.templateId); // preview wears the writer's paper
+  fitCardFrames(); // frames may have been hidden (width 0) until now
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -646,7 +674,7 @@ function showStep3(card) {
     dom.receiveEmpty.hidden = false;
     dom.step3Actions.hidden = false;
     dom.warmthBtn.hidden = true;
-    dom.saveImageBtn.hidden = true;
+    dom.downloadImageBtn.hidden = true;
     dom.langHint.hidden = true;
     return;
   }
@@ -654,7 +682,7 @@ function showStep3(card) {
   dom.receiveEmpty.hidden = true;
   dom.step3Actions.hidden = false;
   dom.warmthBtn.hidden = false;
-  dom.saveImageBtn.hidden = false;
+  dom.downloadImageBtn.hidden = false;
 
   applyTemplate(card.template_id); // the received card wears its own paper
   renderReceivedCardFields(card);
@@ -845,25 +873,16 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines;
 }
 
-async function saveCardAsImage() {
-  const card = state.receivedCard;
-  if (!card) return;
-  const tpl = getTemplate(card.template_id) ?? state.templates[0];
-  const colors = await getTemplateColors(tpl);
-  try {
-    await document.fonts.ready; // make sure the webfont is usable on canvas
-  } catch {
-    /* older browsers */
-  }
+const CARD_IMAGE_W = 1080;
+const CARD_IMAGE_H = 810; // classic postcard ratio (4:3)
+const CARD_IMAGE_SCALE = 2; // 2× export resolution
 
-  const W = 1080;
-  const H = 810; // classic postcard ratio
+/** Paint the card into a 1080×810 coordinate space (ctx may be pre-scaled). */
+function drawCardCanvas(ctx, card, colors) {
+  const W = CARD_IMAGE_W;
+  const H = CARD_IMAGE_H;
   const pad = 80;
   const fontStack = 'Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
 
   roundedRectPath(ctx, 0, 0, W, H, 48);
   ctx.fillStyle = colors.bg;
@@ -922,22 +941,107 @@ async function saveCardAsImage() {
   ctx.fillText(formatImprint(card.created_at), W - pad, baseY);
   ctx.textAlign = "left";
   ctx.globalAlpha = 1;
+}
 
-  canvas.toBlob((blob) => {
-    if (!blob) {
-      showToast(t("toast.error"));
-      return;
+function canvasToBlob(canvas) {
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob((blob) => resolve(blob), "image/png");
+    } catch {
+      resolve(null); // tainted canvas or unsupported → graceful fallback
     }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `stranger-card-${new Date().toISOString().slice(0, 10)}.png`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  });
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function buildCardText(card) {
+  const tags = (card.target_tags ?? []).map((key) => `#${t(`tag.${key}`)}`).join(" ");
+  return [
+    card.message,
+    "",
+    `— ${card.signature || t("card.anonSignature")}`,
+    formatImprint(card.created_at),
+    tags,
+  ].join("\n");
+}
+
+async function copyCardText(card) {
+  const text = buildCardText(card);
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    /* fall through to the legacy path */
+  }
+  try {
+    const helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.append(helper);
+    helper.select();
+    const succeeded = document.execCommand("copy");
+    helper.remove();
+    return succeeded;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * "Download Image" — draws the card at 2× onto an offscreen canvas and
+ * downloads card-<id>.png. If canvas export is unavailable (security
+ * restrictions, private mode…), degrade gracefully: copy the card text,
+ * or download it as a .txt file instead.
+ */
+async function downloadCard() {
+  const card = state.receivedCard;
+  if (!card || dom.downloadImageBtn.disabled) return;
+  dom.downloadImageBtn.disabled = true;
+  try {
+    try {
+      await document.fonts.ready; // make sure the webfont is usable on canvas
+    } catch {
+      /* older browsers */
+    }
+    const tpl = getTemplate(card.template_id) ?? state.templates[0];
+    const colors = await getTemplateColors(tpl);
+    const canvas = document.createElement("canvas");
+    canvas.width = CARD_IMAGE_W * CARD_IMAGE_SCALE;
+    canvas.height = CARD_IMAGE_H * CARD_IMAGE_SCALE;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(CARD_IMAGE_SCALE, CARD_IMAGE_SCALE);
+    drawCardCanvas(ctx, card, colors);
+
+    const blob = await canvasToBlob(canvas);
+    if (!blob) throw new Error("canvas export unavailable");
+    triggerDownload(blob, `card-${String(card.id).slice(0, 8)}.png`);
     showToast(t("step3.imageSaved"));
-  }, "image/png");
+  } catch (error) {
+    console.error("[download]", error);
+    if (await copyCardText(card)) {
+      showToast(t("step3.copyFallbackToast"));
+    } else {
+      triggerDownload(
+        new Blob([buildCardText(card)], { type: "text/plain;charset=utf-8" }),
+        `card-${String(card.id).slice(0, 8)}.txt`
+      );
+      showToast(t("step3.txtFallbackToast"));
+    }
+  } finally {
+    dom.downloadImageBtn.disabled = false;
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -1069,13 +1173,14 @@ function bindEvents() {
     state.langTouched = true; // respect the writer's manual choice
   });
 
-  dom.saveImageBtn.addEventListener("click", saveCardAsImage);
+  dom.downloadImageBtn.addEventListener("click", downloadCard);
 }
 
 async function init() {
   cacheDom();
   initI18n();
   bindEvents();
+  observeCardFrames();
   startCooldownTicker();
 
   dom.messageInput.maxLength = MAX_MESSAGE_LENGTH;
