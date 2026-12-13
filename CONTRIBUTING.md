@@ -60,7 +60,7 @@ a few standard classes:
    ```bash
    cp templates/minimal-paper.css templates/my-lofi-diary.css
    ```
-   File names: lowercase, hyphens only, matching your template id.
+   File names: lowercase, matching your template id (hyphens or underscores).
 3. **Style only the standard classes above.** Your CSS must:
    - ✅ Be self-contained: **no external fonts, images, `@import`, JavaScript
      or tracking** — system font stacks only.

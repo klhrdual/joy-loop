@@ -318,7 +318,9 @@ function renderTemplateGrid() {
 
     const name = document.createElement("span");
     name.className = "template-chip-name";
-    name.textContent = tpl.name || tpl.id;
+    const nameKey = `template.${tpl.id}`;
+    const translated = t(nameKey);
+    name.textContent = translated !== nameKey ? translated : tpl.name || tpl.id;
 
     chip.append(swatch, name);
     chip.addEventListener("click", () => {

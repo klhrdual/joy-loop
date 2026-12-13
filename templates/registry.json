@@ -15,6 +15,20 @@
       "author": "joy-loop",
       "cssPath": "./templates/midnight-stars.css",
       "isDark": true
+    },
+    {
+      "id": "winter_holly",
+      "name": "Winter Holly",
+      "author": "joy-loop",
+      "cssPath": "./templates/winter_holly.css",
+      "isDark": true
+    },
+    {
+      "id": "sunset_glow",
+      "name": "Sunset Glow",
+      "author": "joy-loop",
+      "cssPath": "./templates/sunset_glow.css",
+      "isDark": false
     }
   ]
 }

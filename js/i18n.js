@@ -114,6 +114,11 @@ const DICTS = {
     "langShort.en": "EN",
     "langShort.zh-TW": "繁中",
 
+    "template.minimal-paper": "Minimal Paper",
+    "template.midnight-stars": "Midnight Stars",
+    "template.winter_holly": "Winter Holly",
+    "template.sunset_glow": "Sunset Glow",
+
     "tag.student": "Student",
     "tag.worker": "Office Worker",
     "tag.freelancer": "Freelancer",
@@ -224,6 +229,11 @@ const DICTS = {
     "langName.zh-TW": "繁體中文",
     "langShort.en": "EN",
     "langShort.zh-TW": "繁中",
+
+    "template.minimal-paper": "素雅信紙",
+    "template.midnight-stars": "午夜星空",
+    "template.winter_holly": "暖冬聖誕",
+    "template.sunset_glow": "日落餘暉",
 
     "tag.student": "學生",
     "tag.worker": "上班族",

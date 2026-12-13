@@ -1101,6 +1101,10 @@ textarea:focus,
     top: 24px;
   }
 
+  .template-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .field-pair {
     display: grid;
     grid-template-columns: 1fr 1fr;

@@ -66,6 +66,23 @@ as $$
 $$;
 
 -- ----------------------------------------------------------------------------
+-- 1b) Allowed card templates (single source of truth for template_id checks)
+--     ⚠ Keep in sync with templates/registry.json.
+-- ----------------------------------------------------------------------------
+create or replace function public.allowed_templates()
+returns text[]
+language sql
+immutable
+as $$
+  select array[
+    'minimal-paper',
+    'midnight-stars',
+    'winter_holly',
+    'sunset_glow'
+  ]::text[];
+$$;
+
+-- ----------------------------------------------------------------------------
 -- 2) Cards table (fresh installs get the full v2 schema right away)
 -- ----------------------------------------------------------------------------
 create table if not exists public.cards (
@@ -83,7 +100,7 @@ create table if not exists public.cards (
   font_size      text not null default 'auto'
                  check (font_size in ('auto', 'sm', 'md', 'lg')),
   template_id    text not null default 'minimal-paper'
-                 check (char_length(template_id) between 1 and 80),
+                 check (template_id = any(public.allowed_templates())),
   warmth_count   integer not null default 0
                  check (warmth_count >= 0),
   received_count integer not null default 0
@@ -147,6 +164,14 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 2b) Swap the template_id whitelist in (covers databases created before v3.1)
+-- ----------------------------------------------------------------------------
+alter table public.cards drop constraint if exists cards_template_id_check;
+alter table public.cards
+  add constraint cards_template_id_check
+  check (template_id = any(public.allowed_templates()));
+
+-- ----------------------------------------------------------------------------
 -- 2c) Tag reset (v3 short tags)
 --     Historical tag-code migrations were removed in v3: instead of patching
 --     old codes row by row, wipe the cards once and let section 7 re-insert
@@ -191,7 +216,7 @@ create policy "cards_insert_public"
     and (sender_tags = '{}' or public.is_valid_tag_set(sender_tags))
     and char_length(language) between 2 and 10
     and font_size in ('auto', 'sm', 'md', 'lg')
-    and char_length(template_id) between 1 and 80
+    and template_id = any(public.allowed_templates())
   );
 
 -- Table privileges for the browser roles. Required when tables are created
