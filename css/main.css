@@ -417,6 +417,34 @@ button {
   font-size: 0.92rem;
 }
 
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.label-row .field-label {
+  margin-bottom: 0;
+}
+
+.prompt-shuffle {
+  border: 0;
+  background: none;
+  padding: 6px 10px;
+  min-height: 40px;
+  border-radius: 999px;
+  color: var(--accent-deep);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.prompt-shuffle:hover {
+  background: var(--accent-soft);
+}
+
 .textarea-shell {
   position: relative;
 }
@@ -476,6 +504,7 @@ textarea:focus,
 }
 
 .template-chip {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -499,16 +528,75 @@ textarea:focus,
   box-shadow: 0 0 0 3px rgba(224, 86, 74, 0.18);
 }
 
+/* Mini stationery preview inside each picker chip */
 .template-chip-swatch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
   width: 100%;
-  height: 44px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  height: 56px;
+  padding: 10px 10px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 8px;
-  background: linear-gradient(135deg, #f3ead8, #e7dcc4);
+  background: linear-gradient(135deg, #f3ead8, #e7dcc4); /* pre-paint fallback */
+  overflow: hidden;
 }
 
 .template-chip-swatch--dark {
   background: linear-gradient(135deg, #232a4d, #10152e);
+}
+
+.swatch-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.swatch-lines i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(51, 48, 42, 0.6);
+}
+
+.swatch-lines i:nth-child(1) { width: 100%; }
+.swatch-lines i:nth-child(2) { width: 84%; }
+.swatch-lines i:nth-child(3) { width: 62%; }
+
+.swatch-sign {
+  display: block;
+  width: 34%;
+  height: 3px;
+  margin-left: auto;
+  border-radius: 2px;
+  background: rgba(51, 48, 42, 0.5);
+}
+
+/* Selected check badge, top-right of the chip */
+.template-chip::after {
+  content: "✓";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.template-chip[aria-checked="true"]::after {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .template-chip-name {

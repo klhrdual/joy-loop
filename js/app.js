@@ -26,7 +26,7 @@ import {
   EXCHANGE_COOLDOWN_SECONDS,
 } from "./config.js";
 
-import { getLang, initI18n, onChange, t } from "./i18n.js";
+import { getLang, initI18n, onChange, promptList, t } from "./i18n.js";
 
 /* ------------------------------------------------------------------ *
  * Constants & helpers
@@ -228,6 +228,7 @@ function cacheDom() {
   dom.targetStateTags = $("#targetStates");
   dom.templateGrid = $("#templateGrid");
   dom.messageInput = $("#messageInput");
+  dom.shufflePromptBtn = $("#shufflePromptBtn");
   dom.charCount = $("#charCount");
   dom.signatureInput = $("#signatureInput");
   dom.previewBody = $("#previewBody");
@@ -321,6 +322,12 @@ function renderTemplateGrid() {
     const swatch = document.createElement("span");
     swatch.className = "template-chip-swatch" + (tpl.isDark ? " template-chip-swatch--dark" : "");
     swatch.setAttribute("aria-hidden", "true");
+    const lines = document.createElement("span");
+    lines.className = "swatch-lines";
+    for (let i = 0; i < 3; i++) lines.append(document.createElement("i"));
+    const sign = document.createElement("span");
+    sign.className = "swatch-sign";
+    swatch.append(lines, sign);
 
     const name = document.createElement("span");
     name.className = "template-chip-name";
@@ -340,16 +347,18 @@ function renderTemplateGrid() {
   }
 }
 
-/** Show the template's real base color inside its picker swatch. */
+/** Render a real mini-preview of the template inside its picker swatch. */
 async function paintSwatch(swatch, tpl) {
-  try {
-    const css = await (await fetch(tpl.cssPath)).text();
-    const block = css.match(/\.card-surface\s*\{([^}]*)\}/);
-    if (!block) return;
-    const colorish = block[1].match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
-    if (colorish) swatch.style.background = colorish[0];
-  } catch {
-    /* keep the default swatch */
+  const colors = await getTemplateColors(tpl);
+  if (colors.bgCss) swatch.style.background = colors.bgCss;
+  swatch.querySelectorAll(".swatch-lines i").forEach((line, i) => {
+    line.style.background = colors.ink;
+    line.style.opacity = String(Math.max(0.2, 0.7 - i * 0.18));
+  });
+  const sign = swatch.querySelector(".swatch-sign");
+  if (sign) {
+    sign.style.background = colors.signature || colors.ink;
+    sign.style.opacity = "0.9";
   }
 }
 
@@ -504,6 +513,8 @@ function goFromVibeToWrite() {
   renderTagGroup(dom.targetRoleTags, ROLE_TAGS, state.targetRoles, toggleTargetRole);
   renderTagGroup(dom.targetStateTags, STATE_TAGS, state.targetStates, toggleTargetState);
   refreshAnyoneQuick();
+  promptIndex = Math.floor(Math.random() * promptList().length); // fresh spark per visit
+  refreshPromptPlaceholder();
   goToStep(2);
 }
 
@@ -551,6 +562,28 @@ function applyBodyFont(bodyEl, message, mode) {
     size -= 1;
     bodyEl.style.fontSize = `${size}px`;
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Writing sparks — random placeholder for Step 2, per UI language
+ * ------------------------------------------------------------------ */
+
+let promptIndex = Math.floor(Math.random() * 8);
+
+function refreshPromptPlaceholder() {
+  const prompts = promptList();
+  if (!prompts.length) return;
+  promptIndex = ((promptIndex % prompts.length) + prompts.length) % prompts.length;
+  dom.messageInput.setAttribute("placeholder", prompts[promptIndex]);
+}
+
+function shufflePrompt() {
+  const prompts = promptList();
+  if (prompts.length < 2) return;
+  let next = promptIndex;
+  while (next === promptIndex) next = Math.floor(Math.random() * prompts.length);
+  promptIndex = next;
+  refreshPromptPlaceholder();
 }
 
 /** Gentle "switch language?" hint when the text clearly mismatches the pick. */
@@ -976,25 +1009,32 @@ function restoreDraft() {
 
 const templateColorsCache = new Map();
 
-/** Pull the template's real base/ink colors out of its CSS file. */
+/** Pull a template's real palette out of its CSS file. */
 async function getTemplateColors(tpl) {
-  if (!tpl) return { bg: "#fdf9ee", ink: "#33302a" };
+  if (!tpl) return { bg: "#fdf9ee", ink: "#33302a", signature: "#8a5a2e", bgCss: "" };
   if (templateColorsCache.has(tpl.id)) return templateColorsCache.get(tpl.id);
 
   let colors = tpl.isDark
-    ? { bg: "#1a2350", ink: "#e9edff" }
-    : { bg: "#fdf9ee", ink: "#33302a" };
+    ? { bg: "#1a2350", ink: "#e9edff", signature: "#ffd583", bgCss: "" }
+    : { bg: "#fdf9ee", ink: "#33302a", signature: "#8a5a2e", bgCss: "" };
   try {
     const css = await (await fetch(tpl.cssPath)).text();
     const block = css.match(/\.card-surface\s*\{([^}]*)\}/);
     if (block) {
       const bgValue = block[1].match(/background[^:;]*:\s*([^;]+);/i)?.[1];
-      const bgTokens = bgValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g);
-      if (bgTokens?.length) colors.bg = bgTokens[bgTokens.length - 1];
+      if (bgValue) {
+        colors.bgCss = bgValue.trim(); // full value (gradients included) → swatch preview
+        const bgTokens = bgValue.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g);
+        if (bgTokens?.length) colors.bg = bgTokens[bgTokens.length - 1]; // solid → canvas fill
+      }
       const inkValue = block[1].match(/(?:^|[;\s])color\s*:\s*([^;]+);/m)?.[1];
       const inkToken = inkValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
       if (inkToken) colors.ink = inkToken[0];
     }
+    const sigBlock = css.match(/\.card-signature\s*\{([^}]*)\}/);
+    const sigValue = sigBlock?.[1].match(/(?:^|[;\s])color\s*:\s*([^;]+);/m)?.[1];
+    const sigToken = sigValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
+    if (sigToken) colors.signature = sigToken[0];
   } catch {
     /* keep the fallback colors */
   }
@@ -1296,6 +1336,7 @@ function handleLanguageChange() {
   renderTagGroup(dom.targetStateTags, STATE_TAGS, state.targetStates, toggleTargetState);
   refreshAnyoneQuick();
   renderTemplateGrid();
+  refreshPromptPlaceholder(); // same spark slot, translated
   refreshLangSuggest();
   refreshPreview();
   refreshVibeUi();
@@ -1342,6 +1383,8 @@ function bindEvents() {
     refreshPreview();
   });
 
+  dom.shufflePromptBtn.addEventListener("click", shufflePrompt);
+
   dom.cardLangSelect.addEventListener("change", () => {
     state.cardLang = dom.cardLangSelect.value;
     state.langTouched = true; // respect the writer's manual choice
@@ -1381,6 +1424,7 @@ async function init() {
   initI18n();
   state.cardLang = getLang(); // card language follows the UI until locked
   dom.cardLangSelect.value = state.cardLang;
+  refreshPromptPlaceholder(); // random writing spark in the UI language
   bindEvents();
   observeCardFrames();
   startCooldownTicker();

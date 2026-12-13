@@ -146,15 +146,14 @@
             <div class="template-grid" id="templateGrid" role="radiogroup" data-i18n-aria-label="step2.templateTitle" aria-label="Card template"></div>
 
             <div class="field">
-              <label class="field-label" for="messageInput" data-i18n="step2.messageLabel">Your message</label>
+              <div class="label-row">
+                <label class="field-label" for="messageInput" data-i18n="step2.messageLabel">Your message</label>
+                <button type="button" class="prompt-shuffle" id="shufflePromptBtn" data-i18n="step2.shuffle">
+                  🔀 Shuffle prompt
+                </button>
+              </div>
               <div class="textarea-shell">
-                <textarea
-                  id="messageInput"
-                  rows="6"
-                  maxlength="250"
-                  placeholder="Dear stranger,…"
-                  data-i18n-placeholder="step2.messagePlaceholder"
-                ></textarea>
+                <textarea id="messageInput" rows="6" maxlength="250"></textarea>
                 <output class="char-count" id="charCount" for="messageInput">0 / 250</output>
               </div>
             </div>

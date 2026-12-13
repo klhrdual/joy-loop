@@ -58,8 +58,7 @@ const DICTS = {
     "step2.anyoneQuick": "🎁 Send to anyone",
     "step2.templateTitle": "Pick the paper",
     "step2.messageLabel": "Your message",
-    "step2.messagePlaceholder":
-      "Dear stranger,\n\nWhatever today looks like for you — I hope this finds you at the right moment…",
+    "step2.shuffle": "🔀 Shuffle prompt",
     "step2.signatureLabel": "Sign as (optional)",
     "step2.signaturePlaceholder": "A Kind Stranger",
     "step2.previewTitle": "Live preview",
@@ -176,8 +175,7 @@ const DICTS = {
     "step2.anyoneQuick": "🎁 送給任何人",
     "step2.templateTitle": "挑一種信紙",
     "step2.messageLabel": "卡片內容",
-    "step2.messagePlaceholder":
-      "親愛的陌生人：\n\n不管你今天過得如何，希望這張卡片，剛好落在你需要的時刻……",
+    "step2.shuffle": "🔀 換一句靈感",
     "step2.signatureLabel": "署名（選填）",
     "step2.signaturePlaceholder": "一位善意的陌生人",
     "step2.previewTitle": "即時預覽",
@@ -254,6 +252,37 @@ const DICTS = {
     "tag.anyone": "不限對象",
   },
 };
+
+/**
+ * Writing sparks for Step 2 — app.js picks one at random as the placeholder
+ * and offers a shuffle button. Keep the tones varied: daily micro-moments,
+ * quiet companionship, writing to someone like you, late-night honesty.
+ */
+export const PROMPTS = {
+  en: [
+    "Tell a stranger about one tiny, oddly nice thing that happened today…",
+    "What's something you wish someone had said to you this week? Say it to them.",
+    "Write to someone in the same boat as you — no advice needed, just company.",
+    "It's late where you are? Leave the thought you'd only tell the night sky.",
+    "Share one small win from today, however small it feels.",
+    "Describe your day in one honest sentence — a stranger will read it kindly.",
+    "Send a little courage to whoever opens this card next.",
+  ],
+  "zh-TW": [
+    "跟陌生人分享今天發生的一件微小好事……",
+    "寫下你最希望這週有人對你說的一句話，說給對方聽。",
+    "寫給和你一樣正在努力（或卡關）的人——不用給建議，只要陪伴。",
+    "深夜了嗎？留下那句只會對夜空說的心裡話。",
+    "分享一件今天的小小成就，再小也算數。",
+    "用一句誠實的話描述你的今天，陌生人會溫柔地讀完它。",
+    "為下一個打開這張卡片的人，注入一點勇氣。",
+  ],
+};
+
+/** Prompt list for the current UI language (falls back to English). */
+export function promptList() {
+  return PROMPTS[currentLang] ?? PROMPTS.en;
+}
 
 /** Languages shown in the header switcher (label stays in its own language). */
 export const LANGUAGES = [
