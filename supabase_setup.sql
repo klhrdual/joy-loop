@@ -149,7 +149,8 @@ end $$;
 -- ----------------------------------------------------------------------------
 -- 2c) Tag-system migration (all historical generations → v3 short tags)
 --     Idempotent: after the first run no legacy codes remain, so re-running
---     is a no-op. Mapping highlights:
+--     is a no-op. Unmapped codes pass through unchanged; duplicates created
+--     by the merge are collapsed. Mapping highlights:
 --       exam_prep / high_school_exam / college_life / university_grad → student
 --       entry_worker / working_pro → worker          job_seeking_pivot → job_seeker
 --       caregiver_parent → caregiver                 taking_break → on_break
@@ -157,52 +158,34 @@ end $$;
 --       future_anxiety / anxious_unsure / burned_out / need_courage → craving_warmth
 --       friendship_crush / relationship_tangle → heartbroken
 --       just_human / small_joy → anyone
---     Duplicates created by the merge are collapsed.
 -- ----------------------------------------------------------------------------
-update public.cards
+update public.cards c
    set target_tags = (
-     select coalesce(array_agg(distinct x), '{}')
-     from unnest(
-       array_replace(
-         array_replace(
-           array_replace(
-             array_replace(
-               array_replace(
-                 array_replace(
-                   array_replace(
-                     array_replace(
-                       array_replace(
-                         array_replace(
-                           array_replace(
-                             array_replace(
-                               array_replace(
-                                 array_replace(
-                                   array_replace(
-                                     array_replace(
-                                       array_replace(
-                                         array_replace(target_tags,
-                                           'exam_prep', 'student'),
-                                         'late_night_study', 'late_night'),
-                                       'college_life', 'student'),
-                                     'future_anxiety', 'craving_warmth'),
-                                   'friendship_crush', 'heartbroken'),
-                                 'high_school_exam', 'student'),
-                               'university_grad', 'student'),
-                             'entry_worker', 'worker'),
-                           'working_pro', 'worker'),
-                         'job_seeking_pivot', 'job_seeker'),
-                       'caregiver_parent', 'caregiver'),
-                     'taking_break', 'on_break'),
-                   'just_human', 'anyone'),
-                 'burned_out', 'craving_warmth'),
-               'anxious_unsure', 'craving_warmth'),
-             'need_courage', 'craving_warmth'),
-           'late_night_up', 'late_night'),
-         'relationship_tangle', 'heartbroken'),
-       'small_joy', 'anyone'
-     ) x
+     select coalesce(array_agg(distinct coalesce(m.new_code, t.old_code)), '{}')
+     from unnest(c.target_tags) as t(old_code)
+     left join (values
+       ('exam_prep'::text,          'student'::text),
+       ('late_night_study'::text,   'late_night'::text),
+       ('college_life'::text,       'student'::text),
+       ('future_anxiety'::text,     'craving_warmth'::text),
+       ('friendship_crush'::text,   'heartbroken'::text),
+       ('high_school_exam'::text,   'student'::text),
+       ('university_grad'::text,    'student'::text),
+       ('entry_worker'::text,       'worker'::text),
+       ('working_pro'::text,        'worker'::text),
+       ('job_seeking_pivot'::text,  'job_seeker'::text),
+       ('caregiver_parent'::text,   'caregiver'::text),
+       ('taking_break'::text,       'on_break'::text),
+       ('just_human'::text,         'anyone'::text),
+       ('burned_out'::text,         'craving_warmth'::text),
+       ('anxious_unsure'::text,     'craving_warmth'::text),
+       ('need_courage'::text,       'craving_warmth'::text),
+       ('late_night_up'::text,      'late_night'::text),
+       ('relationship_tangle'::text, 'heartbroken'::text),
+       ('small_joy'::text,          'anyone'::text)
+     ) as m(old_code, new_code) on m.old_code = t.old_code
    )
- where target_tags && array[
+ where c.target_tags && array[
    'exam_prep', 'late_night_study', 'college_life', 'future_anxiety', 'friendship_crush',
    'high_school_exam', 'university_grad', 'entry_worker', 'working_pro',
    'job_seeking_pivot', 'caregiver_parent', 'taking_break', 'just_human',
