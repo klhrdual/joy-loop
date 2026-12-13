@@ -767,6 +767,27 @@ textarea:focus,
   transform: scale(0.96);
 }
 
+.lang-suggest[aria-pressed="true"] {
+  border-style: solid;
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Sub-group captions inside a tag picker */
+.group-label {
+  margin-top: 18px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.target-bar {
+  display: flex;
+  margin-top: 10px;
+}
+
 /* Reader-side font size tool (Step 3) */
 .reader-tools {
   display: flex;

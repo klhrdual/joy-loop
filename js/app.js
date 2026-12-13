@@ -12,9 +12,13 @@
 import {
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
-  AVAILABLE_TAGS,
+  ROLE_TAGS,
+  STATE_TAGS,
   ANYONE_TAG,
-  MAX_SELECTED_TAGS,
+  MAX_SELECTED_ROLES,
+  MAX_SELECTED_STATES,
+  MAX_TARGET_ROLES,
+  MAX_TARGET_STATES,
   MAX_MESSAGE_LENGTH,
   MIN_MESSAGE_LENGTH,
   MAX_SIGNATURE_LENGTH,
@@ -53,7 +57,7 @@ const DEMO_SEED_CARDS = [
     message:
       "To everyone staring at flashcards right now: your worth was never a grade. Breathe, drink some water, and trust the hours you already put in. You are closer than you think.",
     signature: "A Kind Stranger",
-    target_tags: ["exam_prep", "late_night_study"],
+    target_tags: ["high_school_exam", "late_night_up"],
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 3,
@@ -65,7 +69,7 @@ const DEMO_SEED_CARDS = [
     message:
       "It's 2 a.m. and your desk lamp is still on. I've been there too. The paragraphs will forgive you for sleeping — close the laptop, rest, and come back gentler tomorrow.",
     signature: "A Fellow Night Owl",
-    target_tags: ["late_night_study", "anyone"],
+    target_tags: ["late_night_up", "anyone"],
     language: "en",
     template_id: "midnight-stars",
     warmth_count: 5,
@@ -77,7 +81,7 @@ const DEMO_SEED_CARDS = [
     message:
       "Nobody has college life figured out — the ones who look like they do are just better at pretending. Eat something warm today, and call the friend who laughs at your jokes.",
     signature: "A Senior Who Made It",
-    target_tags: ["college_life", "friendship_crush"],
+    target_tags: ["university_grad", "relationship_tangle"],
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 2,
@@ -89,7 +93,7 @@ const DEMO_SEED_CARDS = [
     message:
       "You don't need to see the whole staircase. Everyone you admire once stood exactly where you are — unsure — and simply took one small step. That is all it ever takes.",
     signature: "A Kind Stranger",
-    target_tags: ["future_anxiety", "need_courage"],
+    target_tags: ["anxious_unsure", "need_courage"],
     language: "en",
     template_id: "midnight-stars",
     warmth_count: 4,
@@ -187,8 +191,10 @@ function formatImprint(iso) {
  * ------------------------------------------------------------------ */
 
 const state = {
-  vibeTags: new Set(),
-  targetTags: new Set(),
+  vibeRoles: new Set(),
+  vibeStates: new Set(),
+  targetRoles: new Set(),
+  targetStates: new Set(),
   templates: [],
   templateId: null,
   lastWrittenCardId: null,
@@ -213,10 +219,13 @@ function cacheDom() {
   dom.flowBar = $("#flowBar");
   dom.startBtn = $("#startBtn");
   dom.backHomeBtn = $("#backHomeBtn");
-  dom.vibeTags = $("#vibeTags");
+  dom.vibeRoleTags = $("#roleTags");
+  dom.vibeStateTags = $("#stateTags");
   dom.vibeCount = $("#vibeCount");
   dom.toStep2Btn = $("#toStep2Btn");
-  dom.targetTags = $("#targetTags");
+  dom.anyoneQuickBtn = $("#anyoneQuickBtn");
+  dom.targetRoleTags = $("#targetRoles");
+  dom.targetStateTags = $("#targetStates");
   dom.templateGrid = $("#templateGrid");
   dom.messageInput = $("#messageInput");
   dom.charCount = $("#charCount");
@@ -401,45 +410,101 @@ function refreshTagGroup(container, selectedSet) {
   });
 }
 
-function toggleVibeTag(key) {
-  if (state.vibeTags.has(key)) {
-    state.vibeTags.delete(key);
-  } else if (state.vibeTags.size >= MAX_SELECTED_TAGS) {
-    showToast(t("toast.maxTags", { n: MAX_SELECTED_TAGS }));
-    return;
+function toggleVibeRole(key) {
+  if (state.vibeRoles.has(key)) {
+    state.vibeRoles.delete(key);
   } else {
-    state.vibeTags.add(key);
+    if (state.vibeRoles.size >= MAX_SELECTED_ROLES) {
+      showToast(t("toast.maxTags", { n: MAX_SELECTED_ROLES }));
+      return;
+    }
+    state.vibeRoles.add(key);
   }
-  refreshTagGroup(dom.vibeTags, state.vibeTags);
+  refreshTagGroup(dom.vibeRoleTags, state.vibeRoles);
   refreshVibeUi();
 }
 
-function toggleTargetTag(key) {
-  if (key === ANYONE_TAG) {
-    // #Anyone is exclusive: it never mixes with other tags.
-    const wasSelected = state.targetTags.has(ANYONE_TAG);
-    state.targetTags.clear();
-    if (!wasSelected) state.targetTags.add(ANYONE_TAG);
-  } else if (state.targetTags.has(key)) {
-    state.targetTags.delete(key);
+function toggleVibeState(key) {
+  if (state.vibeStates.has(key)) {
+    state.vibeStates.delete(key);
   } else {
-    if (!state.targetTags.has(ANYONE_TAG) && state.targetTags.size >= MAX_SELECTED_TAGS) {
-      showToast(t("toast.maxTags", { n: MAX_SELECTED_TAGS }));
+    if (state.vibeStates.size >= MAX_SELECTED_STATES) {
+      showToast(t("toast.maxTags", { n: MAX_SELECTED_STATES }));
       return;
     }
-    state.targetTags.delete(ANYONE_TAG);
-    state.targetTags.add(key);
+    state.vibeStates.add(key);
   }
-  refreshTagGroup(dom.targetTags, state.targetTags);
-  refreshPreview();
-  refreshSubmitButton();
+  refreshTagGroup(dom.vibeStateTags, state.vibeStates);
+  refreshVibeUi();
+}
+
+function toggleTargetRole(key) {
+  if (state.targetRoles.has(key)) {
+    state.targetRoles.delete(key);
+  } else {
+    if (state.targetRoles.size >= MAX_TARGET_ROLES) {
+      showToast(t("toast.maxTags", { n: MAX_TARGET_ROLES }));
+      return;
+    }
+    state.targetRoles.add(key);
+  }
+  refreshTagGroup(dom.targetRoleTags, state.targetRoles);
+  refreshAnyoneQuick();
+}
+
+function toggleTargetState(key) {
+  if (key === ANYONE_TAG) {
+    // #Anyone is exclusive: it never mixes with other target tags.
+    const wasSelected = state.targetStates.has(ANYONE_TAG);
+    state.targetRoles.clear();
+    state.targetStates.clear();
+    if (!wasSelected) state.targetStates.add(ANYONE_TAG);
+  } else if (state.targetStates.has(key)) {
+    state.targetStates.delete(key);
+  } else {
+    if (!state.targetStates.has(ANYONE_TAG) && state.targetStates.size >= MAX_TARGET_STATES) {
+      showToast(t("toast.maxTags", { n: MAX_TARGET_STATES }));
+      return;
+    }
+    state.targetStates.delete(ANYONE_TAG);
+    state.targetStates.add(key);
+  }
+  refreshTagGroup(dom.targetStateTags, state.targetStates);
+  refreshAnyoneQuick();
+}
+
+/** One-click "send to anyone": clears both target groups. */
+function quickTargetAnyone() {
+  state.targetRoles.clear();
+  state.targetStates.clear();
+  state.targetStates.add(ANYONE_TAG);
+  refreshTagGroup(dom.targetRoleTags, state.targetRoles);
+  refreshTagGroup(dom.targetStateTags, state.targetStates);
+  refreshAnyoneQuick();
+}
+
+function refreshAnyoneQuick() {
+  const onlyAnyone =
+    state.targetStates.has(ANYONE_TAG) &&
+    state.targetRoles.size === 0 &&
+    state.targetStates.size === 1;
+  dom.anyoneQuickBtn.setAttribute("aria-pressed", String(onlyAnyone));
 }
 
 function refreshVibeUi() {
-  dom.vibeCount.textContent = state.vibeTags.size
-    ? t("step1.counter", { n: state.vibeTags.size, max: MAX_SELECTED_TAGS })
-    : "";
-  dom.toStep2Btn.disabled = state.vibeTags.size === 0;
+  const total = state.vibeRoles.size + state.vibeStates.size;
+  dom.vibeCount.textContent = total ? t("step1.counter", { n: total }) : "";
+  dom.toStep2Btn.disabled = false; // optional — skipping is always fine
+}
+
+/** Step 1 → Step 2: pre-fill the audience from the writer's own vibe. */
+function goFromVibeToWrite() {
+  state.targetRoles = new Set(state.vibeRoles);
+  state.targetStates = new Set(state.vibeStates);
+  renderTagGroup(dom.targetRoleTags, state.targetRoles, toggleTargetRole);
+  renderTagGroup(dom.targetStateTags, state.targetStates, toggleTargetState);
+  refreshAnyoneQuick();
+  goToStep(2);
 }
 
 /* ------------------------------------------------------------------ *
@@ -531,7 +596,7 @@ function refreshPreview() {
   dom.previewDate.textContent = formatImprint(new Date().toISOString());
 
   dom.previewTags.innerHTML = "";
-  for (const key of state.targetTags) {
+  for (const key of [...state.targetRoles, ...state.targetStates]) {
     dom.previewTags.append(createTagChip(key));
   }
 }
@@ -583,10 +648,6 @@ async function handleSubmit() {
     dom.messageInput.focus();
     return;
   }
-  if (!state.targetTags.size) {
-    showToast(t("step2.errTarget"));
-    return;
-  }
   const cooldown = cooldownRemaining();
   if (cooldown > 0) {
     showToast(t("toast.cooldown", { s: cooldown }));
@@ -633,8 +694,8 @@ async function insertCard(message) {
     .insert({
       message,
       signature: dom.signatureInput.value.trim() || null,
-      target_tags: [...state.targetTags],
-      sender_tags: [...state.vibeTags],
+      target_tags: [...state.targetRoles, ...state.targetStates],
+      sender_tags: [...state.vibeRoles, ...state.vibeStates],
       language: state.cardLang,
       font_size: state.fontSize,
       template_id: state.templateId,
@@ -655,7 +716,8 @@ async function insertCard(message) {
 async function fetchMatchingCard(excludeIds, writerLength) {
   if (supabase) {
     const { data, error } = await supabase.rpc("receive_random_card", {
-      user_tags: [...state.vibeTags],
+      user_roles: [...state.vibeRoles],
+      user_states: [...state.vibeStates],
       exclude_ids: excludeIds,
       writer_length: writerLength,
       preferred_lang: getLang(),
@@ -691,8 +753,8 @@ function demoWriteCard(message) {
       : `demo-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     message,
     signature: dom.signatureInput.value.trim() || null,
-    target_tags: [...state.targetTags],
-    sender_tags: [...state.vibeTags],
+    target_tags: [...state.targetRoles, ...state.targetStates],
+    sender_tags: [...state.vibeRoles, ...state.vibeStates],
     language: state.cardLang,
     template_id: state.templateId,
     warmth_count: 0,
@@ -701,13 +763,10 @@ function demoWriteCard(message) {
   };
 }
 
-/** Demo twin of the weighted SQL matching (same scoring constants). */
+/** Demo twin of the tiered SQL matching (same tiers & scoring constants). */
 function demoPickCard(excludeIds, writerLength) {
   const relevant = demoCards.filter(
-    (card) =>
-      (card.received_count ?? 0) < MAX_RECEIVES_PER_CARD &&
-      (card.target_tags.includes(ANYONE_TAG) ||
-        card.target_tags.some((tag) => state.vibeTags.has(tag)))
+    (card) => (card.received_count ?? 0) < MAX_RECEIVES_PER_CARD
   );
   if (!relevant.length) return null;
 
@@ -716,15 +775,29 @@ function demoPickCard(excludeIds, writerLength) {
   if (!candidates.length) candidates = relevant.filter((card) => card.id !== excludeIds[0]);
   if (!candidates.length) return null;
 
-  // Prefer the reader's language when possible.
-  const sameLang = candidates.filter((card) => (card.language ?? "en") === getLang());
-  if (sameLang.length) candidates = sameLang;
+  const roleOverlap = (card) =>
+    card.target_tags.filter((tag) => tag !== ANYONE_TAG && state.vibeRoles.has(tag)).length;
+  const stateOverlap = (card) =>
+    card.target_tags.filter((tag) => tag !== ANYONE_TAG && state.vibeStates.has(tag)).length;
+  const tierOf = (card) =>
+    roleOverlap(card) > 0 && stateOverlap(card) > 0
+      ? 1
+      : stateOverlap(card) > 0
+        ? 2
+        : roleOverlap(card) > 0
+          ? 3
+          : 4;
 
-  const scored = candidates
+  const bestTier = Math.min(...candidates.map(tierOf));
+  let pool = candidates.filter((card) => tierOf(card) === bestTier);
+
+  // Prefer the reader's language when possible.
+  const sameLang = pool.filter((card) => (card.language ?? "en") === getLang());
+  if (sameLang.length) pool = sameLang;
+
+  const scored = pool
     .map((card) => {
-      const overlap = card.target_tags.filter(
-        (tag) => tag !== ANYONE_TAG && state.vibeTags.has(tag)
-      ).length;
+      const overlap = roleOverlap(card) + stateOverlap(card);
       const gap = Math.abs([...card.message].length - (writerLength || 0));
       const score =
         (overlap > 0 ? overlap * 100 : 30) +
@@ -1183,7 +1256,7 @@ async function handleRetry() {
 function refreshSubmitButton() {
   if (state.busy) return;
   const cooldown = cooldownRemaining();
-  const canWrite = dom.messageInput.value.trim().length > 0 && state.targetTags.size > 0;
+  const canWrite = dom.messageInput.value.trim().length > 0; // audience is optional
   dom.submitBtn.disabled = cooldown > 0 || !canWrite;
   dom.submitBtn.textContent = cooldown > 0 ? `⏳ ${cooldown}s` : t("step2.cta");
 }
@@ -1217,8 +1290,11 @@ function handleLanguageChange() {
     state.cardLang = getLang(); // keep the card language in step with the UI
     dom.cardLangSelect.value = state.cardLang;
   }
-  renderTagGroup(dom.vibeTags, state.vibeTags, toggleVibeTag);
-  renderTagGroup(dom.targetTags, state.targetTags, toggleTargetTag);
+  renderTagGroup(dom.vibeRoleTags, state.vibeRoles, toggleVibeRole);
+  renderTagGroup(dom.vibeStateTags, state.vibeStates, toggleVibeState);
+  renderTagGroup(dom.targetRoleTags, state.targetRoles, toggleTargetRole);
+  renderTagGroup(dom.targetStateTags, state.targetStates, toggleTargetState);
+  refreshAnyoneQuick();
   renderTemplateGrid();
   refreshLangSuggest();
   refreshPreview();
@@ -1236,7 +1312,8 @@ function handleLanguageChange() {
 function bindEvents() {
   dom.startBtn.addEventListener("click", () => goToStep(1));
   dom.backHomeBtn.addEventListener("click", () => goToStep(0));
-  dom.toStep2Btn.addEventListener("click", () => goToStep(2));
+  dom.toStep2Btn.addEventListener("click", goFromVibeToWrite);
+  dom.anyoneQuickBtn.addEventListener("click", quickTargetAnyone);
   dom.backToStep1Btn.addEventListener("click", () => goToStep(1));
   dom.submitBtn.addEventListener("click", handleSubmit);
   dom.anotherBtn.addEventListener("click", handleAnother);
@@ -1318,8 +1395,11 @@ async function init() {
 
   restoreDraft(); // bring back an unsent draft after a page reload
 
-  renderTagGroup(dom.vibeTags, state.vibeTags, toggleVibeTag);
-  renderTagGroup(dom.targetTags, state.targetTags, toggleTargetTag);
+  renderTagGroup(dom.vibeRoleTags, state.vibeRoles, toggleVibeRole);
+  renderTagGroup(dom.vibeStateTags, state.vibeStates, toggleVibeState);
+  renderTagGroup(dom.targetRoleTags, state.targetRoles, toggleTargetRole);
+  renderTagGroup(dom.targetStateTags, state.targetStates, toggleTargetState);
+  refreshAnyoneQuick();
   renderTemplateGrid();
   refreshPreview();
   refreshVibeUi();

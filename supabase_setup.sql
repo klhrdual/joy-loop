@@ -28,7 +28,34 @@ create extension if not exists pgcrypto;
 -- ----------------------------------------------------------------------------
 -- 1) Allowed tags (single source of truth for the database layer)
 --    ⚠ Keep in sync with AVAILABLE_TAGS in js/config.js.
+--    Two dimensions: Group A · Role/Stage, Group B · Current State.
 -- ----------------------------------------------------------------------------
+create or replace function public.allowed_tags()
+returns text[]
+language sql
+immutable
+as $$
+  select array[
+    -- Group A · Role / Stage
+    'high_school_exam',
+    'university_grad',
+    'entry_worker',
+    'working_pro',
+    'job_seeking_pivot',
+    'caregiver_parent',
+    'taking_break',
+    'just_human',
+    -- Group B · Current State
+    'burned_out',
+    'anxious_unsure',
+    'need_courage',
+    'late_night_up',
+    'relationship_tangle',
+    'small_joy',
+    'anyone'
+  ]::text[];
+$$;
+
 create or replace function public.is_valid_tag_set(tags text[])
 returns boolean
 language sql
@@ -37,15 +64,7 @@ as $$
   select
     tags is not null
     and cardinality(tags) between 1 and 5
-    and tags <@ array[
-      'exam_prep',
-      'late_night_study',
-      'college_life',
-      'future_anxiety',
-      'friendship_crush',
-      'need_courage',
-      'anyone'
-    ]::text[];
+    and tags <@ public.allowed_tags();
 $$;
 
 -- ----------------------------------------------------------------------------
@@ -130,6 +149,36 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
+-- 2c) Tag-system migration (v2 single-list codes → v2.2 two-dimension codes)
+--     Idempotent: after the first run no legacy codes remain, so re-running
+--     is a no-op. Mapping:
+--       exam_prep → high_school_exam      late_night_study → late_night_up
+--       college_life → university_grad    future_anxiety → anxious_unsure
+--       friendship_crush → relationship_tangle
+-- ----------------------------------------------------------------------------
+update public.cards
+   set target_tags = array_replace(
+         array_replace(
+           array_replace(
+             array_replace(
+               array_replace(
+                 target_tags,
+                 'exam_prep', 'high_school_exam'
+               ),
+               'late_night_study', 'late_night_up'
+             ),
+             'college_life', 'university_grad'
+           ),
+           'future_anxiety', 'anxious_unsure'
+         ),
+         'friendship_crush', 'relationship_tangle'
+       )
+ where target_tags && array[
+   'exam_prep', 'late_night_study', 'college_life',
+   'future_anxiety', 'friendship_crush'
+ ]::text[];
+
+-- ----------------------------------------------------------------------------
 -- 3) Indexes
 -- ----------------------------------------------------------------------------
 drop index if exists public.cards_claim_count_idx;
@@ -172,10 +221,11 @@ create policy "cards_insert_public"
 grant select, insert on table public.cards to anon, authenticated;
 
 -- ----------------------------------------------------------------------------
--- 5) RPC · receive_random_card  (v2 · weighted matching)
+-- 5) RPC · receive_random_card  (v2.2 · two-dimension tiered matching)
 --
 --    Parameters
---      user_tags         — the seeker's vibe tags (Step 1)
+--      user_roles        — the seeker's Group A tags (Role / Stage, 0–1)
+--      user_states       — the seeker's Group B tags (Current State, 0–2)
 --      exclude_ids       — uuid[]; the FIRST element must be the card the
 --                          seeker just wrote, the rest are cards this browser
 --                          already received (localStorage)
@@ -184,21 +234,20 @@ grant select, insert on table public.cards to anon, authenticated;
 --      allow_other_langs — when true and no same-language card is available,
 --                          cards in other languages are still matched
 --
---    Scoring (higher = better)
---      tag precision     : (overlap with user_tags, excluding 'anyone') × 100;
---                          cards that only match via 'anyone' score 30
---      length similarity : max(0, 120 − |card length − writer_length| / 2)
---                          → long letters find long letters, short notes find
---                            short notes
---      exposure fairness : max(0, 50 − received_count × 5) → fresh cards first
---
---    The 5 highest-scoring candidates enter a random final draw — precision
---    with a pinch of serendipity. The winner's received_count is incremented.
+--    Tiered matching — the first tier that has candidates wins:
+--      1. matches BOTH a role and a state tag
+--      2. matches at least one state tag
+--      3. matches at least one role tag
+--      4. anything else (universal 'anyone' cards or other existing cards)
+--    Within the winning tier, candidates are scored by tag precision,
+--    message-length similarity and exposure fairness; the 5 highest-scoring
+--    enter a random final draw. The winner's received_count is incremented.
 --
 --    ⚠ v_max_receives must stay in sync with MAX_RECEIVES_PER_CARD in js/config.js.
 -- ----------------------------------------------------------------------------
 create or replace function public.receive_random_card(
-  user_tags         text[],
+  user_roles        text[],
+  user_states       text[],
   exclude_ids       uuid[] default null,
   writer_length     int default 0,
   preferred_lang    text default 'en',
@@ -214,8 +263,11 @@ declare
   v_relax        boolean := false;
   v_max_receives integer := 10;
 begin
-  if not public.is_valid_tag_set(user_tags) then
-    raise exception 'receive_random_card: invalid tags';
+  if user_roles is not null and not (user_roles <@ public.allowed_tags()) then
+    raise exception 'receive_random_card: invalid role tags';
+  end if;
+  if user_states is not null and not (user_states <@ public.allowed_tags()) then
+    raise exception 'receive_random_card: invalid state tags';
   end if;
 
   loop
@@ -234,8 +286,13 @@ begin
         (
           select count(*)
           from unnest(c.target_tags) t
-          where t = any(user_tags) and t <> 'anyone'
-        ) as overlap,
+          where t = any(user_roles) and t <> 'anyone'
+        ) as role_overlap,
+        (
+          select count(*)
+          from unnest(c.target_tags) t
+          where t = any(user_states) and t <> 'anyone'
+        ) as state_overlap,
         abs(char_length(c.message) - greatest(coalesce(writer_length, 0), 0)) as len_gap,
         random() as jitter
       from excl e
@@ -243,30 +300,45 @@ begin
         select *
         from public.cards cc
         where cc.received_count < v_max_receives
-          and ('anyone' = any(cc.target_tags) or cc.target_tags && user_tags)
           and (e.ids is null or not (cc.id = any(e.ids)))
       ) c on true
     ),
     scored as (
       select
         b.*,
+        case
+          when b.role_overlap > 0 and b.state_overlap > 0 then 1
+          when b.state_overlap > 0 then 2
+          when b.role_overlap > 0 then 3
+          else 4
+        end as tier,
         (
-          (case when b.overlap > 0 then b.overlap * 100 else 30 end)
+          (case when b.role_overlap + b.state_overlap > 0
+                then (b.role_overlap + b.state_overlap) * 100
+                else 30 end)
           + greatest(0, 120 - (b.len_gap / 2))
           + greatest(0, 50 - (b.received_count * 5))
         ) as score,
         (b.language = preferred_lang) as is_pref
       from base b
     ),
-    pool as (
-      select s.card_id, s.score, s.jitter
+    tiers as (
+      select s.*, min(s.tier) over () as best_tier
       from scored s
-      where case
-        when preferred_lang is null then true
-        when allow_other_langs then
-          (s.is_pref or not exists (select 1 from scored x where x.is_pref))
-        else s.is_pref
-      end
+    ),
+    pool as (
+      select t.card_id, t.score, t.jitter
+      from tiers t
+      where t.tier = t.best_tier
+        and case
+          when preferred_lang is null then true
+          when allow_other_langs then
+            (t.is_pref or not exists (
+              select 1 from tiers x
+              where x.tier = t.best_tier and x.is_pref
+            ))
+          else t.is_pref
+        end
     ),
     ranked as (
       select card_id, row_number() over (order by score desc, jitter) as rn
@@ -294,6 +366,33 @@ begin
 end;
 $$;
 
+-- Backward-compatible v2 signature (a single user_tags list → treated as states).
+create or replace function public.receive_random_card(
+  user_tags         text[],
+  exclude_ids       uuid[] default null,
+  writer_length     int default 0,
+  preferred_lang    text default 'en',
+  allow_other_langs boolean default true
+)
+returns setof public.cards
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  return query
+    select *
+    from public.receive_random_card(
+      '{}'::text[],
+      user_tags,
+      exclude_ids,
+      writer_length,
+      preferred_lang,
+      allow_other_langs
+    );
+end;
+$$;
+
 -- Backward-compatible v1 signature (p_tags + a single excluded card).
 create or replace function public.receive_random_card(
   p_tags       text[],
@@ -317,6 +416,7 @@ begin
 end;
 $$;
 
+grant execute on function public.receive_random_card(text[], text[], uuid[], int, text, boolean) to anon, authenticated;
 grant execute on function public.receive_random_card(text[], uuid[], int, text, boolean) to anon, authenticated;
 grant execute on function public.receive_random_card(text[], uuid) to anon, authenticated;
 
@@ -361,28 +461,28 @@ from (values
   (
     'To everyone staring at flashcards right now: your worth was never a grade. Breathe, drink some water, and trust the hours you already put in. You are closer than you think.',
     'A Kind Stranger',
-    array['exam_prep','late_night_study']::text[],
+    array['high_school_exam','late_night_up']::text[],
     'minimal-paper',
     3
   ),
   (
     'It''s 2 a.m. and your desk lamp is still on. I''ve been there too. The paragraphs will forgive you for sleeping — close the laptop, rest, and come back gentler tomorrow.',
     'A Fellow Night Owl',
-    array['late_night_study','anyone']::text[],
+    array['late_night_up','anyone']::text[],
     'midnight-stars',
     5
   ),
   (
     'Nobody has college life figured out — the ones who look like they do are just better at pretending. Eat something warm today, and call the friend who laughs at your jokes.',
     'A Senior Who Made It',
-    array['college_life','friendship_crush']::text[],
+    array['university_grad','relationship_tangle']::text[],
     'minimal-paper',
     2
   ),
   (
     'You don''t need to see the whole staircase. Everyone you admire once stood exactly where you are — unsure — and simply took one small step. That is all it ever takes.',
     'A Kind Stranger',
-    array['future_anxiety','need_courage']::text[],
+    array['anxious_unsure','need_courage']::text[],
     'midnight-stars',
     4
   ),
