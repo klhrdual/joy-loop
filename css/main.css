@@ -1083,6 +1083,54 @@ textarea:focus,
   }
 }
 
+/* ---------- 15b. Wide desktop (≥900px) ---------- */
+@media (min-width: 900px) {
+  .container {
+    width: min(1120px, 100% - 3rem);
+  }
+
+  /* Step 1 · role and state pickers side by side */
+  .tag-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+
+  /* Step 2 · roomier columns, paired fields, sticky preview in sight */
+  .compose-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 36px;
+  }
+
+  .compose-preview {
+    top: 24px;
+  }
+
+  .field-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .step-actions--split .btn {
+    flex: 1 1 0; /* back and submit sit evenly on wide screens */
+  }
+
+  /* Step 3 · comfortable centered card instead of a huge stretched one */
+  #step-3 .receive-area {
+    max-width: 720px;
+    margin-inline: auto;
+    width: 100%;
+  }
+
+  /* Step 0 · centered hero content */
+  .how-list,
+  #startBtn {
+    max-width: 640px;
+    margin-inline: auto;
+  }
+}
+
 /* ---------- 16. Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

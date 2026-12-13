@@ -104,13 +104,18 @@
           All optional — share as much or as little as you like.
         </p>
 
-        <h3 class="field-title" id="vibe-role-title" data-i18n="step1.roleTitle">Your role or stage</h3>
-        <p class="field-hint" data-i18n="step1.roleHint">Optional — pick one, or skip.</p>
-        <div class="pill-group" id="roleTags" role="group" aria-labelledby="vibe-role-title"></div>
-
-        <h3 class="field-title" id="vibe-state-title" data-i18n="step1.stateTitle">How you feel right now</h3>
-        <p class="field-hint" data-i18n="step1.stateHint">Optional — pick up to 2.</p>
-        <div class="pill-group" id="stateTags" role="group" aria-labelledby="vibe-state-title"></div>
+        <div class="tag-columns">
+          <section class="tag-group">
+            <h3 class="field-title" id="vibe-role-title" data-i18n="step1.roleTitle">Your role or stage</h3>
+            <p class="field-hint" data-i18n="step1.roleHint">Optional — pick one, or skip.</p>
+            <div class="pill-group" id="roleTags" role="group" aria-labelledby="vibe-role-title"></div>
+          </section>
+          <section class="tag-group">
+            <h3 class="field-title" id="vibe-state-title" data-i18n="step1.stateTitle">How you feel right now</h3>
+            <p class="field-hint" data-i18n="step1.stateHint">Optional — pick up to 2.</p>
+            <div class="pill-group" id="stateTags" role="group" aria-labelledby="vibe-state-title"></div>
+          </section>
+        </div>
         <p class="pill-counter" id="vibeCount" aria-live="polite"></p>
         <div class="step-actions">
           <button type="button" class="btn btn-primary btn-block" id="toStep2Btn" disabled data-i18n="step1.cta">
@@ -158,31 +163,33 @@
               </div>
             </div>
 
-            <div class="field">
-              <label class="field-label" for="cardLangSelect" data-i18n="step2.langLabel">Card language</label>
-              <div class="lang-row">
-                <select class="text-input lang-select" id="cardLangSelect">
-                  <option value="en">English</option>
-                  <option value="zh-TW">繁體中文</option>
-                </select>
-                <button type="button" class="lang-suggest" id="langSuggestBtn" hidden></button>
+            <div class="field-pair">
+              <div class="field">
+                <label class="field-label" for="cardLangSelect" data-i18n="step2.langLabel">Card language</label>
+                <div class="lang-row">
+                  <select class="text-input lang-select" id="cardLangSelect">
+                    <option value="en">English</option>
+                    <option value="zh-TW">繁體中文</option>
+                  </select>
+                  <button type="button" class="lang-suggest" id="langSuggestBtn" hidden></button>
+                </div>
               </div>
-            </div>
 
-            <div class="field">
-              <label class="field-label" for="signatureInput" data-i18n="step2.signatureLabel">
-                Sign as (optional)
-              </label>
-              <input
-                class="text-input"
-                id="signatureInput"
-                type="text"
-                maxlength="40"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="A Kind Stranger"
-                data-i18n-placeholder="step2.signaturePlaceholder"
-              />
+              <div class="field">
+                <label class="field-label" for="signatureInput" data-i18n="step2.signatureLabel">
+                  Sign as (optional)
+                </label>
+                <input
+                  class="text-input"
+                  id="signatureInput"
+                  type="text"
+                  maxlength="40"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="A Kind Stranger"
+                  data-i18n-placeholder="step2.signaturePlaceholder"
+                />
+              </div>
             </div>
           </div>
 
