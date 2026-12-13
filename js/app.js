@@ -16,8 +16,9 @@ import {
   ANYONE_TAG,
   MAX_SELECTED_TAGS,
   MAX_MESSAGE_LENGTH,
+  MIN_MESSAGE_LENGTH,
   MAX_SIGNATURE_LENGTH,
-  MAX_CLAIMS_PER_CARD,
+  MAX_RECEIVES_PER_CARD,
   EXCHANGE_COOLDOWN_SECONDS,
 } from "./config.js";
 
@@ -30,6 +31,8 @@ import { getLang, initI18n, onChange, t } from "./i18n.js";
 const TEMPLATE_LINK_ID = "templateCss";
 const LS_LAST_EXCHANGE = "scx.lastExchangeAt";
 const LS_LIKED_CARDS = "scx.likedCards";
+const LS_RECEIVED_CARDS = "scx.receivedCards"; // card ids this browser already received
+const LS_DRAFT = "scx.draft"; // Step 2 autosave (message + signature + language)
 
 /** Used when templates/registry.json cannot be fetched. */
 const FALLBACK_TEMPLATES = [
@@ -51,6 +54,7 @@ const DEMO_SEED_CARDS = [
       "To everyone staring at flashcards right now: your worth was never a grade. Breathe, drink some water, and trust the hours you already put in. You are closer than you think.",
     signature: "A Kind Stranger",
     target_tags: ["exam_prep", "late_night_study"],
+    language: "en",
     template_id: "minimal-paper",
     warmth_count: 3,
     claim_count: 0,
@@ -62,6 +66,7 @@ const DEMO_SEED_CARDS = [
       "It's 2 a.m. and your desk lamp is still on. I've been there too. The paragraphs will forgive you for sleeping — close the laptop, rest, and come back gentler tomorrow.",
     signature: "A Fellow Night Owl",
     target_tags: ["late_night_study", "anyone"],
+    language: "en",
     template_id: "midnight-stars",
     warmth_count: 5,
     claim_count: 0,
@@ -73,6 +78,7 @@ const DEMO_SEED_CARDS = [
       "Nobody has college life figured out — the ones who look like they do are just better at pretending. Eat something warm today, and call the friend who laughs at your jokes.",
     signature: "A Senior Who Made It",
     target_tags: ["college_life", "friendship_crush"],
+    language: "en",
     template_id: "minimal-paper",
     warmth_count: 2,
     claim_count: 0,
@@ -84,6 +90,7 @@ const DEMO_SEED_CARDS = [
       "You don't need to see the whole staircase. Everyone you admire once stood exactly where you are — unsure — and simply took one small step. That is all it ever takes.",
     signature: "A Kind Stranger",
     target_tags: ["future_anxiety", "need_courage"],
+    language: "en",
     template_id: "midnight-stars",
     warmth_count: 4,
     claim_count: 0,
@@ -95,6 +102,7 @@ const DEMO_SEED_CARDS = [
       "Courage isn't the absence of shaky hands. Send the message. Raise your hand. Ask the question. Worst case: an awkward minute. Best case: everything changes.",
     signature: "A Formerly Shy Kid",
     target_tags: ["need_courage", "anyone"],
+    language: "en",
     template_id: "minimal-paper",
     warmth_count: 6,
     claim_count: 0,
@@ -140,6 +148,40 @@ function formatDate(iso) {
   });
 }
 
+/** Rough language detection: any CJK character → "zh-TW", else "en". */
+function detectLanguage(text) {
+  return /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/.test(text)
+    ? "zh-TW"
+    : "en";
+}
+
+/** "2 days ago" / "2 天前" — coarse relative time. */
+function timeAgo(iso) {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return t("time.justNow");
+  const minutes = Math.floor((Date.now() - then) / 60000);
+  if (minutes < 1) return t("time.justNow");
+  if (minutes < 60) return t("time.minutesAgo", { n: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t("time.hoursAgo", { n: hours });
+  return t("time.daysAgo", { n: Math.floor(hours / 24) });
+}
+
+/** Writer's time-of-day mood, estimated from the timestamp (UTC hour). */
+function timePeriod(iso) {
+  const hour = new Date(iso).getUTCHours();
+  if (hour >= 5 && hour < 12) return "time.morning";
+  if (hour >= 12 && hour < 18) return "time.afternoon";
+  if (hour >= 18 && hour < 23) return "time.evening";
+  return "time.lateNight";
+}
+
+/** "Written 2 days ago · Late Night" / "寫於 2 天前的深夜" */
+function formatImprint(iso) {
+  const safeIso = iso ?? new Date().toISOString();
+  return t("card.writtenAgo", { ago: timeAgo(safeIso), period: t(timePeriod(safeIso)) });
+}
+
 /* ------------------------------------------------------------------ *
  * State & DOM
  * ------------------------------------------------------------------ */
@@ -150,7 +192,10 @@ const state = {
   templates: [],
   templateId: null,
   lastWrittenCardId: null,
+  lastWriterLength: 0, // char length of the message just written (for matching)
   receivedCard: null,
+  cardLang: "en", // language stamped onto the card being written
+  langTouched: false, // true once the writer picks a language manually
   busy: false,
 };
 
@@ -189,6 +234,10 @@ function cacheDom() {
   dom.step3Actions = $("#step3Actions");
   dom.anotherBtn = $("#anotherBtn");
   dom.warmthBtn = $("#warmthBtn");
+  dom.saveImageBtn = $("#saveImageBtn");
+  dom.langHint = $("#langHint");
+  dom.senderNote = $("#senderNote");
+  dom.cardLangSelect = $("#cardLangSelect");
   dom.toast = $("#toast");
 }
 
@@ -380,7 +429,7 @@ function refreshPreview() {
 
   dom.previewSignature.textContent =
     dom.signatureInput.value.trim() || t("card.anonSignature");
-  dom.previewDate.textContent = formatDate();
+  dom.previewDate.textContent = formatImprint(new Date().toISOString());
 
   dom.previewTags.innerHTML = "";
   for (const key of state.targetTags) {
@@ -419,6 +468,17 @@ async function handleSubmit() {
     dom.messageInput.focus();
     return;
   }
+  const chars = [...message];
+  if (chars.length < MIN_MESSAGE_LENGTH) {
+    showToast(t("step2.errTooShort"));
+    dom.messageInput.focus();
+    return;
+  }
+  if (new Set(message.replace(/\s+/g, "")).size <= 1) {
+    showToast(t("step2.errTooRepetitive"));
+    dom.messageInput.focus();
+    return;
+  }
   if (!state.targetTags.size) {
     showToast(t("step2.errTarget"));
     return;
@@ -433,8 +493,11 @@ async function handleSubmit() {
   try {
     const written = supabase ? await insertCard(message) : demoWriteCard(message);
     state.lastWrittenCardId = written?.id ?? null;
+    state.lastWriterLength = chars.length;
     localStorage.setItem(LS_LAST_EXCHANGE, String(Date.now()));
-    state.receivedCard = await fetchMatchingCard(state.lastWrittenCardId);
+    state.receivedCard = await fetchMatchingCard(buildExcludeIds(), state.lastWriterLength);
+    if (state.receivedCard) rememberReceivedId(state.receivedCard.id);
+    clearDraft();
     showStep3(state.receivedCard);
   } catch (error) {
     console.error("[exchange]", error);
@@ -467,6 +530,8 @@ async function insertCard(message) {
       message,
       signature: dom.signatureInput.value.trim() || null,
       target_tags: [...state.targetTags],
+      sender_tags: [...state.vibeTags],
+      language: state.cardLang,
       template_id: state.templateId,
     })
     .select("id")
@@ -476,21 +541,40 @@ async function insertCard(message) {
 }
 
 /**
- * Ask the backend for one card that matches the seeker's Step 1 vibe.
- * The RPC excludes the just-written card, skips fully claimed cards,
- * and prefers the least-claimed match (target tag hit or #anyone).
+ * Ask the backend for one card that matches the seeker's vibe.
+ * The RPC scores candidates by tag precision, message-length similarity
+ * and exposure fairness, prefers the reader's language, picks randomly
+ * among the top 5, and bumps the winner's received_count.
+ * exclude_ids = [card just written, ...cards this browser already received].
  */
-async function fetchMatchingCard(excludeId) {
+async function fetchMatchingCard(excludeIds, writerLength) {
   if (supabase) {
     const { data, error } = await supabase.rpc("receive_random_card", {
-      p_tags: [...state.vibeTags],
-      p_exclude_id: excludeId,
+      user_tags: [...state.vibeTags],
+      exclude_ids: excludeIds,
+      writer_length: writerLength,
+      preferred_lang: getLang(),
+      allow_other_langs: true,
     });
     if (error) throw error;
     const card = Array.isArray(data) ? data[0] : data;
     return card ?? null;
   }
-  return demoPickCard(excludeId);
+  return demoPickCard(excludeIds, writerLength);
+}
+
+/** Fresh card first, then every card this browser has already received. */
+function buildExcludeIds() {
+  return [
+    ...new Set([state.lastWrittenCardId, ...readJson(LS_RECEIVED_CARDS, [])]),
+  ].filter(Boolean);
+}
+
+function rememberReceivedId(id) {
+  if (!id) return;
+  const ids = readJson(LS_RECEIVED_CARDS, []).filter((x) => x !== id);
+  ids.push(id);
+  writeJson(LS_RECEIVED_CARDS, ids.slice(-50));
 }
 
 /* --- demo-mode stand-ins for the Supabase RPCs ------------------- */
@@ -503,26 +587,51 @@ function demoWriteCard(message) {
     message,
     signature: dom.signatureInput.value.trim() || null,
     target_tags: [...state.targetTags],
+    sender_tags: [...state.vibeTags],
+    language: state.cardLang,
     template_id: state.templateId,
     warmth_count: 0,
-    claim_count: 0,
+    received_count: 0,
     created_at: new Date().toISOString(),
   };
 }
 
-function demoPickCard(excludeId) {
-  const pool = demoCards.filter(
+/** Demo twin of the weighted SQL matching (same scoring constants). */
+function demoPickCard(excludeIds, writerLength) {
+  const relevant = demoCards.filter(
     (card) =>
-      card.id !== excludeId &&
-      (card.claim_count ?? 0) < MAX_CLAIMS_PER_CARD &&
+      (card.received_count ?? 0) < MAX_RECEIVES_PER_CARD &&
       (card.target_tags.includes(ANYONE_TAG) ||
         card.target_tags.some((tag) => state.vibeTags.has(tag)))
   );
-  if (!pool.length) return null;
-  const minClaims = Math.min(...pool.map((card) => card.claim_count ?? 0));
-  const ties = pool.filter((card) => (card.claim_count ?? 0) === minClaims);
-  const picked = ties[Math.floor(Math.random() * ties.length)];
-  picked.claim_count = (picked.claim_count ?? 0) + 1;
+  if (!relevant.length) return null;
+
+  // Attempt 1: exclude everything this browser wrote/received; relax if empty.
+  let candidates = relevant.filter((card) => !excludeIds.includes(card.id));
+  if (!candidates.length) candidates = relevant.filter((card) => card.id !== excludeIds[0]);
+  if (!candidates.length) return null;
+
+  // Prefer the reader's language when possible.
+  const sameLang = candidates.filter((card) => (card.language ?? "en") === getLang());
+  if (sameLang.length) candidates = sameLang;
+
+  const scored = candidates
+    .map((card) => {
+      const overlap = card.target_tags.filter(
+        (tag) => tag !== ANYONE_TAG && state.vibeTags.has(tag)
+      ).length;
+      const gap = Math.abs([...card.message].length - (writerLength || 0));
+      const score =
+        (overlap > 0 ? overlap * 100 : 30) +
+        Math.max(0, 120 - Math.floor(gap / 2)) +
+        Math.max(0, 50 - (card.received_count ?? 0) * 5);
+      return { card, score };
+    })
+    .sort((a, b) => b.score - a.score || Math.random() - 0.5);
+
+  const top5 = scored.slice(0, 5);
+  const picked = top5[Math.floor(Math.random() * top5.length)].card;
+  picked.received_count = (picked.received_count ?? 0) + 1;
   return picked;
 }
 
@@ -537,12 +646,15 @@ function showStep3(card) {
     dom.receiveEmpty.hidden = false;
     dom.step3Actions.hidden = false;
     dom.warmthBtn.hidden = true;
+    dom.saveImageBtn.hidden = true;
+    dom.langHint.hidden = true;
     return;
   }
   dom.flipStage.hidden = false;
   dom.receiveEmpty.hidden = true;
   dom.step3Actions.hidden = false;
   dom.warmthBtn.hidden = false;
+  dom.saveImageBtn.hidden = false;
 
   applyTemplate(card.template_id); // the received card wears its own paper
   renderReceivedCardFields(card);
@@ -553,7 +665,33 @@ function showStep3(card) {
 function renderReceivedCardFields(card) {
   dom.receivedBody.textContent = card.message;
   dom.receivedSignature.textContent = card.signature || t("card.anonSignature");
-  dom.receivedDate.textContent = formatDate(card.created_at);
+
+  // Time imprint: "Written 2 days ago · Late Night" / "寫於 2 天前的深夜"
+  dom.receivedDate.textContent = formatImprint(card.created_at);
+  dom.receivedDate.title = formatDate(card.created_at); // absolute date on hover
+
+  // "From a stranger also in #Exam Prep"
+  const senderTags = card.sender_tags ?? [];
+  if (senderTags.length) {
+    const joiner = getLang() === "zh-TW" ? "、" : ", ";
+    dom.senderNote.textContent = t("card.fromStrangerAlso", {
+      tags: senderTags.map((key) => `#${t(`tag.${key}`)}`).join(joiner),
+    });
+    dom.senderNote.hidden = false;
+  } else {
+    dom.senderNote.hidden = true;
+  }
+
+  // Gentle note when the card is written in another language
+  if (["en", "zh-TW"].includes(card.language) && card.language !== getLang()) {
+    dom.langHint.textContent = t("card.otherLangHint", {
+      lang: t(`langName.${card.language}`),
+    });
+    dom.langHint.hidden = false;
+  } else {
+    dom.langHint.hidden = true;
+  }
+
   dom.receivedTags.innerHTML = "";
   for (const key of card.target_tags || []) {
     dom.receivedTags.append(createTagChip(key));
@@ -610,6 +748,199 @@ function refreshWarmthButton() {
 }
 
 /* ------------------------------------------------------------------ *
+ * Draft autosave (survives page reloads; cleared on successful send)
+ * ------------------------------------------------------------------ */
+
+function saveDraft() {
+  writeJson(LS_DRAFT, {
+    message: dom.messageInput.value,
+    signature: dom.signatureInput.value,
+    lang: state.cardLang,
+    langTouched: state.langTouched,
+  });
+}
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(LS_DRAFT);
+  } catch {
+    /* ignore */
+  }
+}
+
+function restoreDraft() {
+  const draft = readJson(LS_DRAFT, null);
+  if (!draft) return;
+  if (typeof draft.message === "string") dom.messageInput.value = draft.message;
+  if (typeof draft.signature === "string") dom.signatureInput.value = draft.signature;
+  if (draft.lang === "en" || draft.lang === "zh-TW") {
+    state.cardLang = draft.lang;
+    dom.cardLangSelect.value = draft.lang;
+  }
+  state.langTouched = Boolean(draft.langTouched);
+  dom.charCount.textContent = `${dom.messageInput.value.length} / ${MAX_MESSAGE_LENGTH}`;
+  dom.charCount.classList.toggle(
+    "is-warning",
+    dom.messageInput.value.length >= MAX_MESSAGE_LENGTH - 30
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Save card as image (Canvas → PNG download, no external libraries)
+ * ------------------------------------------------------------------ */
+
+const templateColorsCache = new Map();
+
+/** Pull the template's real base/ink colors out of its CSS file. */
+async function getTemplateColors(tpl) {
+  if (!tpl) return { bg: "#fdf9ee", ink: "#33302a" };
+  if (templateColorsCache.has(tpl.id)) return templateColorsCache.get(tpl.id);
+
+  let colors = tpl.isDark
+    ? { bg: "#1a2350", ink: "#e9edff" }
+    : { bg: "#fdf9ee", ink: "#33302a" };
+  try {
+    const css = await (await fetch(tpl.cssPath)).text();
+    const block = css.match(/\.card-surface\s*\{([^}]*)\}/);
+    if (block) {
+      const bgValue = block[1].match(/background[^:;]*:\s*([^;]+);/i)?.[1];
+      const bgTokens = bgValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g);
+      if (bgTokens?.length) colors.bg = bgTokens[bgTokens.length - 1];
+      const inkValue = block[1].match(/(?:^|[;\s])color\s*:\s*([^;]+);/m)?.[1];
+      const inkToken = inkValue?.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/);
+      if (inkToken) colors.ink = inkToken[0];
+    }
+  } catch {
+    /* keep the fallback colors */
+  }
+  templateColorsCache.set(tpl.id, colors);
+  return colors;
+}
+
+function roundedRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Word-wrap for mixed Latin/CJK text (any character may end a CJK line). */
+function wrapCanvasText(ctx, text, maxWidth) {
+  const lines = [];
+  for (const paragraph of String(text).split("\n")) {
+    let line = "";
+    for (const ch of paragraph) {
+      if (line && ctx.measureText(line + ch).width > maxWidth) {
+        lines.push(line.trimEnd());
+        line = ch === " " ? "" : ch;
+      } else {
+        line += ch;
+      }
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+
+async function saveCardAsImage() {
+  const card = state.receivedCard;
+  if (!card) return;
+  const tpl = getTemplate(card.template_id) ?? state.templates[0];
+  const colors = await getTemplateColors(tpl);
+  try {
+    await document.fonts.ready; // make sure the webfont is usable on canvas
+  } catch {
+    /* older browsers */
+  }
+
+  const W = 1080;
+  const H = 810; // classic postcard ratio
+  const pad = 80;
+  const fontStack = 'Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  roundedRectPath(ctx, 0, 0, W, H, 48);
+  ctx.fillStyle = colors.bg;
+  ctx.fill();
+  ctx.strokeStyle = colors.ink;
+  ctx.globalAlpha = 0.22;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = colors.ink;
+
+  // Little envelope mark, top-right
+  ctx.font = `40px ${fontStack}`;
+  ctx.fillText("💌", W - pad - 44, pad + 28);
+
+  // Message — shrink slightly when it is very long
+  const maxTextWidth = W - pad * 2;
+  let fontSize = 30;
+  let lineHeight = 48;
+  let lines = [];
+  for (;;) {
+    ctx.font = `500 ${fontSize}px ${fontStack}`;
+    lineHeight = Math.round(fontSize * 1.6);
+    lines = wrapCanvasText(ctx, card.message, maxTextWidth);
+    if (lines.length * lineHeight <= H * 0.52 || fontSize <= 20) break;
+    fontSize -= 2;
+  }
+  let y = pad + 72;
+  for (const line of lines) {
+    ctx.fillText(line, pad, y);
+    y += lineHeight;
+  }
+
+  // Footer: sender note, signature, time imprint
+  const baseY = H - pad;
+  const senderTags = card.sender_tags ?? [];
+  if (senderTags.length) {
+    const joiner = getLang() === "zh-TW" ? "、" : ", ";
+    ctx.font = `italic 400 22px ${fontStack}`;
+    ctx.globalAlpha = 0.72;
+    ctx.fillText(
+      t("card.fromStrangerAlso", {
+        tags: senderTags.map((key) => `#${t(`tag.${key}`)}`).join(joiner),
+      }),
+      pad,
+      baseY - 78
+    );
+    ctx.globalAlpha = 1;
+  }
+  ctx.font = `italic 600 28px ${fontStack}`;
+  ctx.fillText(`— ${card.signature || t("card.anonSignature")}`, pad, baseY);
+
+  ctx.font = `400 22px ${fontStack}`;
+  ctx.globalAlpha = 0.7;
+  ctx.textAlign = "right";
+  ctx.fillText(formatImprint(card.created_at), W - pad, baseY);
+  ctx.textAlign = "left";
+  ctx.globalAlpha = 1;
+
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      showToast(t("toast.error"));
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `stranger-card-${new Date().toISOString().slice(0, 10)}.png`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(t("step3.imageSaved"));
+  }, "image/png");
+}
+
+/* ------------------------------------------------------------------ *
  * Another / retry & cooldown
  * ------------------------------------------------------------------ */
 
@@ -618,6 +949,10 @@ function handleAnother() {
   dom.signatureInput.value = "";
   dom.charCount.textContent = `0 / ${MAX_MESSAGE_LENGTH}`;
   dom.charCount.classList.remove("is-warning");
+  clearDraft();
+  state.langTouched = false;
+  state.cardLang = "en";
+  dom.cardLangSelect.value = "en";
   refreshPreview();
   goToStep(1);
   refreshSubmitButton();
@@ -633,11 +968,12 @@ async function handleRetry() {
   state.busy = true;
   dom.retryBtn.disabled = true;
   try {
-    const card = await fetchMatchingCard(state.lastWrittenCardId);
+    const card = await fetchMatchingCard(buildExcludeIds(), state.lastWriterLength);
     if (card) {
       // A claimed card counts as an exchange → restart the cooldown.
       localStorage.setItem(LS_LAST_EXCHANGE, String(Date.now()));
       state.receivedCard = card;
+      rememberReceivedId(card.id);
       showStep3(card);
     } else {
       showToast(t("step3.stillEmpty"));
@@ -714,11 +1050,26 @@ function bindEvents() {
       "is-warning",
       dom.messageInput.value.length >= MAX_MESSAGE_LENGTH - 30
     );
+    if (!state.langTouched) {
+      state.cardLang = detectLanguage(dom.messageInput.value);
+      dom.cardLangSelect.value = state.cardLang;
+    }
+    saveDraft();
     refreshPreview();
     refreshSubmitButton();
   });
 
-  dom.signatureInput.addEventListener("input", refreshPreview);
+  dom.signatureInput.addEventListener("input", () => {
+    saveDraft();
+    refreshPreview();
+  });
+
+  dom.cardLangSelect.addEventListener("change", () => {
+    state.cardLang = dom.cardLangSelect.value;
+    state.langTouched = true; // respect the writer's manual choice
+  });
+
+  dom.saveImageBtn.addEventListener("click", saveCardAsImage);
 }
 
 async function init() {
@@ -734,6 +1085,8 @@ async function init() {
   await loadTemplates();
   await initSupabase();
   if (!supabase) dom.demoBanner.hidden = false;
+
+  restoreDraft(); // bring back an unsent draft after a page reload
 
   renderTagGroup(dom.vibeTags, state.vibeTags, toggleVibeTag);
   renderTagGroup(dom.targetTags, state.targetTags, toggleTargetTag);

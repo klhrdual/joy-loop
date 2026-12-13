@@ -609,6 +609,47 @@ textarea:focus,
   flex: 1;
 }
 
+/* Step 3 has three actions: warmth + save share a row, "another" goes below. */
+.step-actions--triple {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.step-actions--triple .btn {
+  flex: 1 1 150px;
+}
+
+.step-actions--triple #warmthBtn {
+  flex: 1.4 1 170px;
+}
+
+.step-actions--triple #anotherBtn {
+  order: 3;
+  flex: 1 1 100%;
+}
+
+/* Card language picker (Step 2) */
+.lang-select {
+  max-width: 240px;
+  cursor: pointer;
+}
+
+/* Gentle note under the received card's signature */
+.card-sender-note {
+  font-size: 0.78rem;
+  font-style: italic;
+  opacity: 0.72;
+  overflow-wrap: anywhere;
+}
+
+/* "This card is written in another language" hint (Step 3) */
+.lang-hint {
+  margin-top: 14px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
 /* ---------- 11. Step 2 · compose + preview (side by side on desktop) ---------- */
 .compose-grid {
   display: grid;

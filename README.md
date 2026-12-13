@@ -9,12 +9,18 @@ GitHub Pages (or any static host) and it just works.
 ## ✨ Features
 
 - **3-step exchange** — pick your vibe → write a card → receive one back
+- **Weighted matching** — tag precision + letter-length similarity + exposure
+  fairness, with a random draw among the top 5 candidates (SQL RPC)
 - **Community card templates** — anyone can contribute paper designs via PR
-- **Tag-based matching** — cards find people by situation, in any language
 - **Live preview** — switch stationery while you write
+- **Time & mood imprint** — "Written 2 days ago · Late Night" on every card
+- **Save as image** — export the received card as a PNG via HTML5 Canvas
+- **Card language** — auto-detected, manually adjustable, same-language
+  matching preferred (cross-language fallback so nobody gets silence)
+- **Thoughtful guards** — anti-fluff message checks, draft autosave,
+  send-lock, 30s cooldown, one ❤️ per card per browser
 - **Mobile-first** — 44px touch targets, thumb-zone buttons, 3D card flip
 - **i18n** — English & 繁體中文 built in (`js/i18n.js`, zero dependencies)
-- **Anti-spam** — send-lock, 30s cooldown, one ❤️ per card per browser
 
 ## 🚀 Quick start
 

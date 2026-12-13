@@ -52,10 +52,11 @@ export const ANYONE_TAG = "anyone";
  * ------------------------------------------------------------------ */
 export const MAX_SELECTED_TAGS = 3; // max tags per picker (Step 1 & Step 2)
 export const MAX_MESSAGE_LENGTH = 250; // card message character limit
+export const MIN_MESSAGE_LENGTH = 15; // anti-fluff minimum (trimmed, counted in code points)
 export const MAX_SIGNATURE_LENGTH = 40; // signature character limit
 /** Stored fallback when a writer leaves the signature empty. */
 export const DEFAULT_SIGNATURE = "A Kind Stranger";
-/** A card can be received at most this many times (keep in sync with supabase_setup.sql). */
-export const MAX_CLAIMS_PER_CARD = 10;
+/** A card can be received at most this many times (keep in sync with v_max_receives in supabase_setup.sql). */
+export const MAX_RECEIVES_PER_CARD = 10;
 /** Minimum seconds between two exchanges per browser. */
 export const EXCHANGE_COOLDOWN_SECONDS = 30;

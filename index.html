@@ -111,6 +111,14 @@
             </div>
 
             <div class="field">
+              <label class="field-label" for="cardLangSelect" data-i18n="step2.langLabel">Card language</label>
+              <select class="text-input lang-select" id="cardLangSelect">
+                <option value="en">English</option>
+                <option value="zh-TW">繁體中文</option>
+              </select>
+            </div>
+
+            <div class="field">
               <label class="field-label" for="signatureInput" data-i18n="step2.signatureLabel">
                 Sign as (optional)
               </label>
@@ -155,6 +163,8 @@
         <h2 class="step-title" id="step3-title" data-i18n="step3.title">You've got mail!</h2>
         <p class="step-subtitle" data-i18n="step3.subtitle">A stranger left this for someone like you.</p>
 
+        <p class="lang-hint" id="langHint" hidden></p>
+
         <div class="receive-area">
           <div class="flip-stage" id="flipStage">
             <div class="flip-inner">
@@ -169,6 +179,7 @@
                 <article class="card-surface" id="receivedSurface" tabindex="-1" aria-label="A card from a stranger">
                   <div class="card-body" id="receivedBody"></div>
                   <div class="card-tags" id="receivedTags"></div>
+                  <p class="card-sender-note" id="senderNote" hidden></p>
                   <footer class="card-foot">
                     <span class="card-signature" id="receivedSignature"></span>
                     <span class="card-date" id="receivedDate"></span>
@@ -183,9 +194,10 @@
             <button type="button" class="btn btn-ghost" id="retryBtn" data-i18n="step3.retry">Look again</button>
           </div>
 
-          <div class="step-actions step-actions--split" id="step3Actions">
-            <button type="button" class="btn btn-ghost" id="anotherBtn" data-i18n="step3.again">Write another</button>
+          <div class="step-actions step-actions--triple" id="step3Actions">
             <button type="button" class="btn btn-warm" id="warmthBtn" data-i18n="step3.warmth">Send Warmth ❤️</button>
+            <button type="button" class="btn btn-ghost" id="saveImageBtn" data-i18n="step3.saveImage">Save Image 🖼️</button>
+            <button type="button" class="btn btn-ghost" id="anotherBtn" data-i18n="step3.again">Write another</button>
           </div>
         </div>
       </section>

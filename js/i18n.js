@@ -54,6 +54,9 @@ const DICTS = {
     "step2.cta": "Send it into the world",
     "step2.sending": "Sending…",
     "step2.errEmpty": "Write a few words first 💌",
+    "step2.errTooShort": "A few more words, please — at least 15 characters. 💌",
+    "step2.errTooRepetitive": "That looks like a test run — write something from the heart. 💌",
+    "step2.langLabel": "Card language",
     "step2.errTarget": "Pick at least one tag for who it's for.",
 
     "step3.title": "You've got mail!",
@@ -68,8 +71,13 @@ const DICTS = {
       "Every matching card has been claimed — but yours is on the wall now. Come back a little later.",
     "step3.stillEmpty": "Still nothing new — come back a little later 🕊️",
     "step3.retry": "Look again",
+    "step3.saveImage": "Save Image 🖼️",
+    "step3.imageSaved": "Card saved as an image 🖼️",
 
     "card.anonSignature": "A Kind Stranger",
+    "card.writtenAgo": "Written {ago} · {period}",
+    "card.fromStrangerAlso": "From a stranger also in {tags}",
+    "card.otherLangHint": "This card is written in {lang} — warmth needs no translation ❤️",
 
     "toast.maxTags": "You can pick up to {n} tags.",
     "toast.cooldown": "Easy there — next exchange in {s}s.",
@@ -77,6 +85,17 @@ const DICTS = {
 
     "footer.note": "No accounts, no feeds. Just words between strangers.",
     "footer.oss": "♥ Add your own card template — see CONTRIBUTING.md",
+
+    "time.justNow": "just now",
+    "time.minutesAgo": "{n} min ago",
+    "time.hoursAgo": "{n} h ago",
+    "time.daysAgo": "{n} days ago",
+    "time.morning": "Morning",
+    "time.afternoon": "Afternoon",
+    "time.evening": "Evening",
+    "time.lateNight": "Late Night",
+    "langName.en": "English",
+    "langName.zh-TW": "Traditional Chinese",
 
     "tag.exam_prep": "Exam Prep",
     "tag.late_night_study": "Late-Night Study",
@@ -123,6 +142,9 @@ const DICTS = {
     "step2.cta": "把卡片送進世界",
     "step2.sending": "傳送中……",
     "step2.errEmpty": "先寫幾句話吧 💌",
+    "step2.errTooShort": "再多寫幾個字吧——至少 15 個字。💌",
+    "step2.errTooRepetitive": "這看起來像隨手測試——寫點真心話吧。💌",
+    "step2.langLabel": "卡片語言",
     "step2.errTarget": "請至少選擇一個對象標籤。",
 
     "step3.title": "你收到一張卡片！",
@@ -137,8 +159,13 @@ const DICTS = {
       "符合的卡片都被領完了——不過你的卡片已經掛上卡片牆，稍後再回來看看。",
     "step3.stillEmpty": "暫時還沒有新卡片——晚點再來看看 🕊️",
     "step3.retry": "再找一次",
+    "step3.saveImage": "存成圖片 🖼️",
+    "step3.imageSaved": "卡片已存成圖片 🖼️",
 
     "card.anonSignature": "一位善意的陌生人",
+    "card.writtenAgo": "寫於{ago}的{period}",
+    "card.fromStrangerAlso": "來自一位同樣在 {tags} 的陌生人",
+    "card.otherLangHint": "這張卡片以{lang}寫成——溫暖不需要翻譯 ❤️",
 
     "toast.maxTags": "最多只能選 {n} 個標籤。",
     "toast.cooldown": "別急——再 {s} 秒才能交換。",
@@ -146,6 +173,17 @@ const DICTS = {
 
     "footer.note": "沒有帳號、沒有動態牆，只有陌生人之間的文字。",
     "footer.oss": "♥ 想設計自己的卡片模板？請看 CONTRIBUTING.md",
+
+    "time.justNow": "剛剛",
+    "time.minutesAgo": "{n} 分鐘前",
+    "time.hoursAgo": "{n} 小時前",
+    "time.daysAgo": "{n} 天前",
+    "time.morning": "清晨",
+    "time.afternoon": "午間",
+    "time.evening": "傍晚",
+    "time.lateNight": "深夜",
+    "langName.en": "英文",
+    "langName.zh-TW": "繁體中文",
 
     "tag.exam_prep": "準備考試",
     "tag.late_night_study": "熬夜苦讀",

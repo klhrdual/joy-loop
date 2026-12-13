@@ -1,13 +1,22 @@
 -- ============================================================================
--- Stranger Card Exchange — Supabase setup (one script, everything included)
+-- Stranger Card Exchange — Supabase setup v2 (one script, everything included)
 --
 -- HOW TO USE
 --   1. Create a free project at https://supabase.com
 --   2. Dashboard → SQL Editor → paste this whole file → Run
---   3. Copy your Project URL + anon public key into js/config.js
+--   3. Copy your Project URL + publishable key into js/config.js
 --
--- The script is idempotent: safe to run more than once.
--- Seed cards are only inserted when their exact message is not present yet.
+-- WHAT'S NEW IN V2
+--   • cards.sender_tags  — the writer's own vibe tags (Step 1), shown on the card
+--   • cards.language     — "en" / "zh-TW", detected in the browser
+--   • claim_count renamed to received_count
+--   • receive_random_card upgraded to WEIGHTED matching:
+--       tag precision + message-length similarity + exposure fairness,
+--       language preference, top-5 candidates with a random final pick.
+--     A backward-compatible 2-argument signature is kept for old callers.
+--
+-- The script is IDEMPOTENT: safe to (re-)run on both fresh and v1 databases —
+-- it migrates old tables in place and never duplicates seed cards.
 --
 -- Tag keys are language-independent English codes. Keep this list in sync
 -- with AVAILABLE_TAGS in js/config.js.
@@ -40,33 +49,83 @@ as $$
 $$;
 
 -- ----------------------------------------------------------------------------
--- 2) Cards table
+-- 2) Cards table (fresh installs get the full v2 schema right away)
 -- ----------------------------------------------------------------------------
 create table if not exists public.cards (
-  id            uuid primary key default gen_random_uuid(),
-  message       text not null
-                check (char_length(btrim(message)) between 1 and 250),
-  signature     text
-                check (signature is null or char_length(btrim(signature)) <= 60),
-  target_tags   text[] not null default '{}'
-                check (public.is_valid_tag_set(target_tags)),
-  template_id   text not null default 'minimal-paper'
-                check (char_length(template_id) between 1 and 80),
-  warmth_count  integer not null default 0
-                check (warmth_count >= 0),
-  claim_count   integer not null default 0
-                check (claim_count >= 0),
-  created_at    timestamptz not null default now()
+  id             uuid primary key default gen_random_uuid(),
+  message        text not null
+                 check (char_length(btrim(message)) between 1 and 250),
+  signature      text
+                 check (signature is null or char_length(btrim(signature)) <= 60),
+  target_tags    text[] not null default '{}'
+                 check (public.is_valid_tag_set(target_tags)),
+  sender_tags    text[] not null default '{}'
+                 check (sender_tags = '{}' or public.is_valid_tag_set(sender_tags)),
+  language       text not null default 'en'
+                 check (char_length(language) between 2 and 10),
+  template_id    text not null default 'minimal-paper'
+                 check (char_length(template_id) between 1 and 80),
+  warmth_count   integer not null default 0
+                 check (warmth_count >= 0),
+  received_count integer not null default 0
+                 check (received_count >= 0),
+  created_at     timestamptz not null default now()
 );
 
 comment on table public.cards is
   'Cards written by strangers. Tags are language-independent English codes (see js/config.js).';
 
-create index if not exists cards_target_tags_gin on public.cards using gin (target_tags);
-create index if not exists cards_claim_count_idx on public.cards (claim_count);
+-- ----------------------------------------------------------------------------
+-- 2b) In-place migration for databases created with v1 of this script
+--     (adds the new columns, renames claim_count → received_count)
+-- ----------------------------------------------------------------------------
+alter table public.cards add column if not exists sender_tags text[] not null default '{}';
+alter table public.cards add column if not exists language text not null default 'en';
+
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'cards' and column_name = 'claim_count'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'cards' and column_name = 'received_count'
+  ) then
+    alter table public.cards rename column claim_count to received_count;
+  end if;
+end $$;
+
+-- Constraints for the new columns (guarded so re-running stays quiet)
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'cards_sender_tags_check' and conrelid = 'public.cards'::regclass
+  ) then
+    alter table public.cards
+      add constraint cards_sender_tags_check
+      check (sender_tags = '{}' or public.is_valid_tag_set(sender_tags));
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'cards_language_check' and conrelid = 'public.cards'::regclass
+  ) then
+    alter table public.cards
+      add constraint cards_language_check
+      check (char_length(language) between 2 and 10);
+  end if;
+end $$;
 
 -- ----------------------------------------------------------------------------
--- 3) Row Level Security
+-- 3) Indexes
+-- ----------------------------------------------------------------------------
+drop index if exists public.cards_claim_count_idx;
+create index if not exists cards_target_tags_gin on public.cards using gin (target_tags);
+create index if not exists cards_received_count_idx on public.cards (received_count);
+
+-- ----------------------------------------------------------------------------
+-- 4) Row Level Security
 --    The public API may SELECT and INSERT only. UPDATE/DELETE have no policies,
 --    so counters can only change through the security definer RPCs below.
 -- ----------------------------------------------------------------------------
@@ -88,6 +147,8 @@ create policy "cards_insert_public"
     char_length(btrim(message)) between 1 and 250
     and (signature is null or char_length(btrim(signature)) <= 60)
     and public.is_valid_tag_set(target_tags)
+    and (sender_tags = '{}' or public.is_valid_tag_set(sender_tags))
+    and char_length(language) between 2 and 10
     and char_length(template_id) between 1 and 80
   );
 
@@ -98,15 +159,129 @@ create policy "cards_insert_public"
 grant select, insert on table public.cards to anon, authenticated;
 
 -- ----------------------------------------------------------------------------
--- 4) RPC · receive_random_card
---    Atomically picks ONE card that matches the seeker's vibe tags
---    (direct tag hit, or the special 'anyone' tag), skips fully claimed
---    cards, prefers the least-claimed ones (random among ties), and
---    increments its claim_count. p_exclude_id lets the seeker skip the
---    card they just wrote.
+-- 5) RPC · receive_random_card  (v2 · weighted matching)
 --
---    ⚠ v_max_claims must stay in sync with MAX_CLAIMS_PER_CARD in js/config.js.
+--    Parameters
+--      user_tags         — the seeker's vibe tags (Step 1)
+--      exclude_ids       — uuid[]; the FIRST element must be the card the
+--                          seeker just wrote, the rest are cards this browser
+--                          already received (localStorage)
+--      writer_length     — character length of the message just written
+--      preferred_lang    — reader's language, e.g. 'en' or 'zh-TW'
+--      allow_other_langs — when true and no same-language card is available,
+--                          cards in other languages are still matched
+--
+--    Scoring (higher = better)
+--      tag precision     : (overlap with user_tags, excluding 'anyone') × 100;
+--                          cards that only match via 'anyone' score 30
+--      length similarity : max(0, 120 − |card length − writer_length| / 2)
+--                          → long letters find long letters, short notes find
+--                            short notes
+--      exposure fairness : max(0, 50 − received_count × 5) → fresh cards first
+--
+--    The 5 highest-scoring candidates enter a random final draw — precision
+--    with a pinch of serendipity. The winner's received_count is incremented.
+--
+--    ⚠ v_max_receives must stay in sync with MAX_RECEIVES_PER_CARD in js/config.js.
 -- ----------------------------------------------------------------------------
+create or replace function public.receive_random_card(
+  user_tags         text[],
+  exclude_ids       uuid[] default null,
+  writer_length     int default 0,
+  preferred_lang    text default 'en',
+  allow_other_langs boolean default true
+)
+returns setof public.cards
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_card         public.cards;
+  v_relax        boolean := false;
+  v_max_receives integer := 10;
+begin
+  if not public.is_valid_tag_set(user_tags) then
+    raise exception 'receive_random_card: invalid tags';
+  end if;
+
+  loop
+    with excl as (
+      select case
+               when v_relax and exclude_ids is not null then
+                 array[exclude_ids[1]]::uuid[]   -- relaxed: only the fresh card
+               else exclude_ids
+             end as ids
+    ),
+    base as (
+      select
+        c.id as card_id,
+        c.language,
+        c.received_count,
+        (
+          select count(*)
+          from unnest(c.target_tags) t
+          where t = any(user_tags) and t <> 'anyone'
+        ) as overlap,
+        abs(char_length(c.message) - greatest(coalesce(writer_length, 0), 0)) as len_gap,
+        random() as jitter
+      from excl e
+      join lateral (
+        select *
+        from public.cards cc
+        where cc.received_count < v_max_receives
+          and ('anyone' = any(cc.target_tags) or cc.target_tags && user_tags)
+          and (e.ids is null or not (cc.id = any(e.ids)))
+      ) c on true
+    ),
+    scored as (
+      select
+        b.*,
+        (
+          (case when b.overlap > 0 then b.overlap * 100 else 30 end)
+          + greatest(0, 120 - (b.len_gap / 2))
+          + greatest(0, 50 - (b.received_count * 5))
+        ) as score,
+        (b.language = preferred_lang) as is_pref
+      from base b
+    ),
+    pool as (
+      select s.card_id, s.score, s.jitter
+      from scored s
+      where case
+        when preferred_lang is null then true
+        when allow_other_langs then
+          (s.is_pref or not exists (select 1 from scored x where x.is_pref))
+        else s.is_pref
+      end
+    ),
+    ranked as (
+      select card_id, row_number() over (order by score desc, jitter) as rn
+      from pool
+    )
+    select c.*
+    into v_card
+    from (
+      select card_id from ranked where rn <= 5 order by random() limit 1
+    ) pick
+    join public.cards c on c.id = pick.card_id
+    for update of c skip locked;
+
+    exit when v_card.id is not null or v_relax;
+    v_relax := true;  -- nothing left after the full exclusion → relax
+  end loop;
+
+  if v_card.id is not null then
+    update public.cards
+       set received_count = received_count + 1
+     where id = v_card.id;
+    return next v_card;
+  end if;
+  -- No match → returns an empty set; the frontend shows a friendly empty state.
+end;
+$$;
+
+-- Backward-compatible v1 signature (p_tags + a single excluded card).
 create or replace function public.receive_random_card(
   p_tags       text[],
   p_exclude_id uuid default null
@@ -116,38 +291,24 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  v_card       public.cards;
-  v_max_claims integer := 10;
 begin
-  if not public.is_valid_tag_set(p_tags) then
-    raise exception 'receive_random_card: invalid tags';
-  end if;
-
-  select c.*
-    into v_card
-    from public.cards c
-   where c.id is distinct from p_exclude_id
-     and c.claim_count < v_max_claims
-     and ('anyone' = any(c.target_tags) or c.target_tags && p_tags)
-   order by c.claim_count asc, random()
-   limit 1
-   for update skip locked;
-
-  if v_card.id is not null then
-    update public.cards
-       set claim_count = claim_count + 1
-     where id = v_card.id;
-    return next v_card;
-  end if;
-  -- No match → returns an empty set; the frontend shows a friendly empty state.
+  return query
+    select *
+    from public.receive_random_card(
+      p_tags,
+      case when p_exclude_id is null then null else array[p_exclude_id] end,
+      0,
+      'en',
+      true
+    );
 end;
 $$;
 
+grant execute on function public.receive_random_card(text[], uuid[], int, text, boolean) to anon, authenticated;
 grant execute on function public.receive_random_card(text[], uuid) to anon, authenticated;
 
 -- ----------------------------------------------------------------------------
--- 5) RPC · send_warmth
+-- 6) RPC · send_warmth
 --    Safely bumps warmth_count + 1 for a card. Duplicate clicks are blocked
 --    client-side (localStorage remembers liked card ids per browser).
 -- ----------------------------------------------------------------------------
@@ -176,12 +337,13 @@ $$;
 grant execute on function public.send_warmth(uuid) to anon, authenticated;
 
 -- ----------------------------------------------------------------------------
--- 6) Cold-start seed cards (student-themed, English)
---    The very first visitor gets a card to receive. Inserted only if the
---    exact message is not already present, so re-running is safe.
+-- 7) Cold-start seed cards (student-themed, English, v2 columns included)
+--    Inserted only if the exact message is not already present, so
+--    re-running is safe. Existing v1 rows receive language = 'en'
+--    through the column default above.
 -- ----------------------------------------------------------------------------
-insert into public.cards (message, signature, target_tags, template_id, warmth_count, claim_count)
-select v.message, v.signature, v.tags, v.template_id, v.warmth, 0
+insert into public.cards (message, signature, target_tags, sender_tags, language, template_id, warmth_count, received_count)
+select v.message, v.signature, v.tags, '{}'::text[], 'en', v.template_id, v.warmth, 0
 from (values
   (
     'To everyone staring at flashcards right now: your worth was never a grade. Breathe, drink some water, and trust the hours you already put in. You are closer than you think.',
@@ -224,8 +386,9 @@ where not exists (
 );
 
 -- ----------------------------------------------------------------------------
--- 7) Optional reset (uncomment to start from scratch, then re-run the file)
+-- 8) Optional reset (uncomment to start from scratch, then re-run the file)
 -- ----------------------------------------------------------------------------
 -- drop function if exists public.send_warmth(uuid);
+-- drop function if exists public.receive_random_card(text[], uuid[], int, text, boolean);
 -- drop function if exists public.receive_random_card(text[], uuid);
 -- drop table if exists public.cards;
