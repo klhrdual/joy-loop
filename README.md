@@ -8,7 +8,8 @@ GitHub Pages (or any static host) and it just works.
 
 ## ✨ Features
 
-- **3-step exchange** — pick your vibe → write a card → receive one back
+- **Friendly landing → 3-step exchange** — pick your vibe → write a card →
+  receive one back
 - **Weighted matching** — tag precision + letter-length similarity + exposure
   fairness, with a random draw among the top 5 candidates (SQL RPC)
 - **Community card templates** — anyone can contribute paper designs via PR

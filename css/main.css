@@ -91,45 +91,48 @@ button {
   left: 0;
 }
 
-/* ---------- 3. Header & language switcher ---------- */
-.site-header {
-  padding: 18px 0 6px;
-}
-
-.header-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.brand-mark {
-  font-size: 1.7rem;
-  filter: drop-shadow(0 2px 4px rgba(51, 48, 42, 0.18));
-}
-
-.brand-text {
+/* ---------- 3. Step 0 hero & language switcher ---------- */
+.hero {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0 6px;
+  text-align: center;
 }
 
-.brand-title {
-  font-size: 1.02rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.hero-icon {
+  font-size: 4rem;
+  line-height: 1;
+  filter: drop-shadow(0 6px 14px rgba(51, 48, 42, 0.22));
+  animation: heroFloat 4s ease-in-out infinite;
 }
 
-.brand-tagline {
-  font-size: 0.78rem;
+@keyframes heroFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.hero-title {
+  font-size: clamp(1.9rem, 6.5vw, 2.6rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.hero-tagline {
+  max-width: 36ch;
   color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.hero-tagline--soft {
+  font-size: 0.88rem;
+  opacity: 0.9;
 }
 
 .lang-switcher {
@@ -162,6 +165,87 @@ button {
   color: #fff;
 }
 
+/* How it works (Step 0) */
+.how-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin: 16px 0 0;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+  text-align: left;
+}
+
+.how-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.how-dot {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Compact chrome for steps 1–3: mini-logo back button + progress bar */
+.flow-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.back-home {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 1.15rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.15s, border-color 0.2s;
+}
+
+.back-home:active {
+  transform: scale(0.94);
+}
+
+/* Step 0 footer (open-source links) */
+.step0-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 30px;
+  padding: 18px 0 calc(30px + env(safe-area-inset-bottom));
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.step0-footer a {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
 .demo-banner {
   width: min(720px, 100% - 2.25rem);
   margin: 10px auto 0;
@@ -179,7 +263,8 @@ button {
   list-style: none;
   display: flex;
   gap: 6px;
-  margin: 18px 0 6px;
+  flex: 1;
+  margin: 0;
   padding: 0;
 }
 
@@ -862,23 +947,7 @@ textarea:focus,
   transform: translate(-50%, 0);
 }
 
-/* ---------- 14. Footer ---------- */
-.site-footer {
-  margin-top: 40px;
-  padding: 26px 0 calc(30px + env(safe-area-inset-bottom));
-  color: var(--ink-soft);
-  font-size: 0.82rem;
-  text-align: center;
-}
-
-.footer-oss {
-  margin-top: 6px;
-}
-
-.site-footer a {
-  color: var(--accent-deep);
-  font-weight: 600;
-}
+/* ---------- 14. Footer (Step 0 only, see .step0-footer) ---------- */
 
 /* ---------- 15. Larger screens ---------- */
 @media (min-width: 760px) {

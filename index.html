@@ -34,39 +34,71 @@
 
     <p class="demo-banner" id="demoBanner" hidden data-i18n="app.demoBanner">Demo mode.</p>
 
-    <header class="site-header">
-      <div class="container header-inner">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">💌</span>
-          <span class="brand-text">
-            <strong class="brand-title" data-i18n="app.title">Stranger Card Exchange</strong>
-            <span class="brand-tagline" data-i18n="app.tagline">
-              Leave a warm note for a stranger — receive one back.
-            </span>
-          </span>
-        </div>
-        <nav id="langSwitcher" class="lang-switcher" role="group" data-i18n-aria-label="lang.aria" aria-label="Language"></nav>
-      </div>
-    </header>
-
     <main id="main" class="container">
-      <ol class="stepper" id="stepper">
-        <li class="stepper-item is-current" data-step-dot="1">
-          <span class="stepper-dot" aria-hidden="true">1</span>
-          <span data-i18n="stepper.step1">Your vibe</span>
-        </li>
-        <li class="stepper-item" data-step-dot="2">
-          <span class="stepper-dot" aria-hidden="true">2</span>
-          <span data-i18n="stepper.step2">Write</span>
-        </li>
-        <li class="stepper-item" data-step-dot="3">
-          <span class="stepper-dot" aria-hidden="true">3</span>
-          <span data-i18n="stepper.step3">Receive</span>
-        </li>
-      </ol>
+      <!-- ============ STEP 0 · Start & intro ============ -->
+      <section class="step is-active" id="step-0" aria-labelledby="step0-title">
+        <div class="hero">
+          <span class="hero-icon" aria-hidden="true">💌</span>
+          <h1 class="hero-title" id="step0-title" data-i18n="app.title">Stranger Card Exchange</h1>
+          <p class="hero-tagline" data-i18n="app.tagline">
+            Leave a warm note for a stranger — receive one back.
+          </p>
+          <p class="hero-tagline hero-tagline--soft" data-i18n="footer.note">
+            No accounts, no feeds. Just words between strangers.
+          </p>
+          <nav id="langSwitcher" class="lang-switcher" role="group" data-i18n-aria-label="lang.aria" aria-label="Language"></nav>
+        </div>
+
+        <ol class="how-list">
+          <li>
+            <span class="how-dot" aria-hidden="true">1</span>
+            <span data-i18n="step0.how1">Pick the tags that match your vibe</span>
+          </li>
+          <li>
+            <span class="how-dot" aria-hidden="true">2</span>
+            <span data-i18n="step0.how2">Write a warm card for a stranger</span>
+          </li>
+          <li>
+            <span class="how-dot" aria-hidden="true">3</span>
+            <span data-i18n="step0.how3">Receive one back that gets you</span>
+          </li>
+        </ol>
+
+        <div class="step-actions">
+          <button type="button" class="btn btn-primary btn-block" id="startBtn" data-i18n="step0.start">Start</button>
+        </div>
+
+        <footer class="step0-footer">
+          <a href="https://github.com/klhrdual/joy-loop" target="_blank" rel="noopener noreferrer" data-i18n="step0.github">
+            ♥ Open source on GitHub
+          </a>
+          <a href="./CONTRIBUTING.md" data-i18n="footer.oss">♥ Add your own card template — see CONTRIBUTING.md</a>
+        </footer>
+      </section>
+
+      <!-- ============ Flow chrome (visible in steps 1–3) ============ -->
+      <div class="flow-bar" id="flowBar" hidden>
+        <button type="button" class="back-home" id="backHomeBtn" aria-label="Back to start" data-i18n-aria-label="step0.back">
+          <span aria-hidden="true">💌</span>
+        </button>
+        <ol class="stepper" id="stepper">
+          <li class="stepper-item is-current" data-step-dot="1">
+            <span class="stepper-dot" aria-hidden="true">1</span>
+            <span data-i18n="stepper.step1">Your vibe</span>
+          </li>
+          <li class="stepper-item" data-step-dot="2">
+            <span class="stepper-dot" aria-hidden="true">2</span>
+            <span data-i18n="stepper.step2">Write</span>
+          </li>
+          <li class="stepper-item" data-step-dot="3">
+            <span class="stepper-dot" aria-hidden="true">3</span>
+            <span data-i18n="stepper.step3">Receive</span>
+          </li>
+        </ol>
+      </div>
 
       <!-- ============ STEP 1 · Your Current Vibe ============ -->
-      <section class="step is-active" id="step-1" aria-labelledby="step1-title">
+      <section class="step" id="step-1" aria-labelledby="step1-title" hidden>
         <h2 class="step-title" id="step1-title" data-i18n="step1.title">How are you, really?</h2>
         <p class="step-subtitle" data-i18n="step1.subtitle">
           Pick 1–3 tags that match your current vibe.
@@ -228,15 +260,6 @@
         </div>
       </section>
     </main>
-
-    <footer class="site-footer">
-      <div class="container">
-        <p data-i18n="footer.note">No accounts, no feeds. Just words between strangers.</p>
-        <p class="footer-oss">
-          <a href="./CONTRIBUTING.md" data-i18n="footer.oss">♥ Add your own card template</a>
-        </p>
-      </div>
-    </footer>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

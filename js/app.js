@@ -210,6 +210,9 @@ const dom = {};
 
 function cacheDom() {
   dom.demoBanner = $("#demoBanner");
+  dom.flowBar = $("#flowBar");
+  dom.startBtn = $("#startBtn");
+  dom.backHomeBtn = $("#backHomeBtn");
   dom.vibeTags = $("#vibeTags");
   dom.vibeCount = $("#vibeCount");
   dom.toStep2Btn = $("#toStep2Btn");
@@ -538,11 +541,12 @@ function refreshPreview() {
  * ------------------------------------------------------------------ */
 
 function goToStep(step) {
-  for (const n of [1, 2, 3]) {
+  for (const n of [0, 1, 2, 3]) {
     const section = document.getElementById(`step-${n}`);
     section.hidden = n !== step;
     section.classList.toggle("is-active", n === step);
   }
+  dom.flowBar.hidden = step === 0; // the landing hides the progress chrome
   document.querySelectorAll("[data-step-dot]").forEach((item) => {
     const n = Number(item.dataset.stepDot);
     item.classList.toggle("is-current", n === step);
@@ -1230,6 +1234,8 @@ function handleLanguageChange() {
  * ------------------------------------------------------------------ */
 
 function bindEvents() {
+  dom.startBtn.addEventListener("click", () => goToStep(1));
+  dom.backHomeBtn.addEventListener("click", () => goToStep(0));
   dom.toStep2Btn.addEventListener("click", () => goToStep(2));
   dom.backToStep1Btn.addEventListener("click", () => goToStep(1));
   dom.submitBtn.addEventListener("click", handleSubmit);
@@ -1321,6 +1327,7 @@ async function init() {
   refreshAnotherButton();
 
   onChange(handleLanguageChange);
+  goToStep(0); // land on the intro screen
 }
 
 init();

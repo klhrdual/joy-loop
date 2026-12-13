@@ -28,6 +28,13 @@ const DICTS = {
       "Demo mode: Supabase isn't connected yet — cards live only in this browser. See README.md to go live.",
     "lang.aria": "Switch language",
 
+    "step0.start": "Start",
+    "step0.back": "Back to start",
+    "step0.github": "♥ Open source on GitHub",
+    "step0.how1": "Pick the tags that match your vibe",
+    "step0.how2": "Write a warm card for a stranger",
+    "step0.how3": "Receive one back that gets you",
+
     "stepper.step1": "Your vibe",
     "stepper.step2": "Write",
     "stepper.step3": "Receive",
@@ -127,6 +134,13 @@ const DICTS = {
     "app.demoBanner":
       "示範模式：尚未連接 Supabase，卡片只會存在這個瀏覽器。正式上線請參考 README.md。",
     "lang.aria": "切換語言",
+
+    "step0.start": "開始",
+    "step0.back": "回到首頁",
+    "step0.github": "♥ GitHub 開源專案",
+    "step0.how1": "選擇貼近你近況的標籤",
+    "step0.how2": "寫一張給陌生人的暖卡",
+    "step0.how3": "換回一封懂你的信",
 
     "stepper.step1": "你的近況",
     "stepper.step2": "寫卡片",
