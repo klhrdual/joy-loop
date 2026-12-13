@@ -320,11 +320,7 @@ function renderTemplateGrid() {
     name.className = "template-chip-name";
     name.textContent = tpl.name || tpl.id;
 
-    const author = document.createElement("span");
-    author.className = "template-chip-author";
-    author.textContent = tpl.author ? `© ${tpl.author}` : "";
-
-    chip.append(swatch, name, author);
+    chip.append(swatch, name);
     chip.addEventListener("click", () => {
       applyTemplate(tpl.id);
     });

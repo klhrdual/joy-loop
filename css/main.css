@@ -604,11 +604,6 @@ textarea:focus,
   font-size: 0.86rem;
 }
 
-.template-chip-author {
-  color: var(--ink-soft);
-  font-size: 0.72rem;
-}
-
 /* ---------- 9. Card frame (postcard ratio) ---------- */
 .card-frame {
   position: relative;
