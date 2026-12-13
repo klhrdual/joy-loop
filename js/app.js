@@ -142,14 +142,12 @@ function cooldownRemaining() {
   return Math.max(0, Math.ceil(EXCHANGE_COOLDOWN_SECONDS - (Date.now() - last) / 1000));
 }
 
-function formatDate(iso) {
+/** Full local date-time, e.g. "2026/12/14 00:21" or "Dec 14, 2026, 12:21 AM". */
+function formatAbsolute(iso) {
   const date = iso ? new Date(iso) : new Date();
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(getLang() === "zh-TW" ? "zh-TW" : "en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  const locale = getLang() === "zh-TW" ? "zh-TW" : "en-US";
+  return date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** Rough language detection: any CJK character → "zh-TW", else "en". */
@@ -159,31 +157,20 @@ function detectLanguage(text) {
     : "en";
 }
 
-/** "2 days ago" / "2 天前" — coarse relative time. */
-function timeAgo(iso) {
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return t("time.justNow");
+/**
+ * Card timestamp: relative time while fresh (measured with the visitor's
+ * local clock), then a clear absolute local date-time once it ages past a day.
+ */
+function formatImprint(iso) {
+  const safeIso = iso ?? new Date().toISOString();
+  const then = new Date(safeIso).getTime();
+  if (Number.isNaN(then)) return "";
   const minutes = Math.floor((Date.now() - then) / 60000);
   if (minutes < 1) return t("time.justNow");
   if (minutes < 60) return t("time.minutesAgo", { n: minutes });
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return t("time.hoursAgo", { n: hours });
-  return t("time.daysAgo", { n: Math.floor(hours / 24) });
-}
-
-/** Writer's time-of-day mood, estimated from the timestamp (UTC hour). */
-function timePeriod(iso) {
-  const hour = new Date(iso).getUTCHours();
-  if (hour >= 5 && hour < 12) return "time.morning";
-  if (hour >= 12 && hour < 18) return "time.afternoon";
-  if (hour >= 18 && hour < 23) return "time.evening";
-  return "time.lateNight";
-}
-
-/** "Written 2 days ago · Late Night" / "寫於 2 天前的深夜" */
-function formatImprint(iso) {
-  const safeIso = iso ?? new Date().toISOString();
-  return t("card.writtenAgo", { ago: timeAgo(safeIso), period: t(timePeriod(safeIso)) });
+  return formatAbsolute(safeIso);
 }
 
 /* ------------------------------------------------------------------ *
@@ -884,9 +871,9 @@ function renderReceivedCardFields(card) {
   applyBodyFont(dom.receivedBody, message, cardFontSize);
   dom.receivedSignature.textContent = card.signature || t("card.anonSignature");
 
-  // Time imprint: "Written 2 days ago · Late Night" / "寫於 2 天前的深夜"
+  // Time imprint: relative while fresh, absolute date-time once it ages
   dom.receivedDate.textContent = formatImprint(card.created_at);
-  dom.receivedDate.title = formatDate(card.created_at); // absolute date on hover
+  dom.receivedDate.title = formatAbsolute(card.created_at); // full date-time on hover
 
   // "From a stranger also in #Exam Prep"
   const senderTags = card.sender_tags ?? [];

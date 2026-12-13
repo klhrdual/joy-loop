@@ -18,7 +18,8 @@ GitHub Pages (or any static host) and it just works.
 - **Live preview** — switch stationery while you write
 - **Font-size modes** — Auto / Small / Medium / Large, shared by the writer,
   the reader and the exported image (stored on every card)
-- **Time & mood imprint** — "Written 2 days ago · Late Night" on every card
+- **Honest timestamps** — relative while fresh ("5h ago"), full local date-time
+  once older, shown on cards and burned into exported images
 - **Download as image** — 2× PNG export via Canvas, with copy/.txt fallback;
   cards render at a fixed 560×420 design size scaled to any screen
 - **Card language** — auto-detected, manually adjustable, same-language

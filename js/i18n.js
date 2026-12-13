@@ -96,7 +96,6 @@ const DICTS = {
     "step3.txtFallbackToast": "Couldn't export an image — downloaded as a text file instead 📄",
 
     "card.anonSignature": "A Kind Stranger",
-    "card.writtenAgo": "Written {ago} · {period}",
     "card.fromStrangerAlso": "From a stranger also in {tags}",
     "card.otherLangHint": "This card is written in {lang} — warmth needs no translation ❤️",
 
@@ -107,14 +106,9 @@ const DICTS = {
     "footer.note": "No accounts, no feeds. Just words between strangers.",
     "footer.oss": "♥ Add your own card template — see CONTRIBUTING.md",
 
-    "time.justNow": "just now",
-    "time.minutesAgo": "{n} min ago",
-    "time.hoursAgo": "{n} h ago",
-    "time.daysAgo": "{n} days ago",
-    "time.morning": "Morning",
-    "time.afternoon": "Afternoon",
-    "time.evening": "Evening",
-    "time.lateNight": "Late Night",
+    "time.justNow": "Just now",
+    "time.minutesAgo": "{n}m ago",
+    "time.hoursAgo": "{n}h ago",
     "langName.en": "English",
     "langName.zh-TW": "Traditional Chinese",
     "langShort.en": "EN",
@@ -213,7 +207,6 @@ const DICTS = {
     "step3.txtFallbackToast": "圖片匯出失敗——已改下載純文字檔 📄",
 
     "card.anonSignature": "一位善意的陌生人",
-    "card.writtenAgo": "寫於{ago}的{period}",
     "card.fromStrangerAlso": "來自一位同樣在 {tags} 的陌生人",
     "card.otherLangHint": "這張卡片以{lang}寫成——溫暖不需要翻譯 ❤️",
 
@@ -224,14 +217,9 @@ const DICTS = {
     "footer.note": "沒有帳號、沒有動態牆，只有陌生人之間的文字。",
     "footer.oss": "♥ 想設計自己的卡片模板？請看 CONTRIBUTING.md",
 
-    "time.justNow": "剛剛",
+    "time.justNow": "剛才",
     "time.minutesAgo": "{n} 分鐘前",
     "time.hoursAgo": "{n} 小時前",
-    "time.daysAgo": "{n} 天前",
-    "time.morning": "清晨",
-    "time.afternoon": "午間",
-    "time.evening": "傍晚",
-    "time.lateNight": "深夜",
     "langName.en": "英文",
     "langName.zh-TW": "繁體中文",
     "langShort.en": "EN",
