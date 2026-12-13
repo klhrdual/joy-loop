@@ -355,19 +355,19 @@ button {
 .pill-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .pill {
-  min-height: var(--tap);
-  padding: 10px 18px;
+  min-height: 42px; /* compact but still comfortably tappable */
+  padding: 8px 14px;
   border: 1.5px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   cursor: pointer;
   box-shadow: var(--shadow-soft);
   transition: transform 0.15s ease, background 0.2s, border-color 0.2s, color 0.2s,

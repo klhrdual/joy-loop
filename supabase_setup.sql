@@ -36,22 +36,20 @@ language sql
 immutable
 as $$
   select array[
-    -- Group A · Role / Stage
-    'high_school_exam',
-    'university_grad',
-    'entry_worker',
-    'working_pro',
-    'job_seeking_pivot',
-    'caregiver_parent',
-    'taking_break',
-    'just_human',
-    -- Group B · Current State
-    'burned_out',
-    'anxious_unsure',
-    'need_courage',
-    'late_night_up',
-    'relationship_tangle',
-    'small_joy',
+    -- Group A · Role (short: 0–1)
+    'student',
+    'worker',
+    'freelancer',
+    'job_seeker',
+    'caregiver',
+    'on_break',
+    -- Group B · State (short: 0–2)
+    'big_day_ahead',
+    'just_made_it',
+    'just_failed',
+    'heartbroken',
+    'craving_warmth',
+    'late_night',
     'anyone'
   ]::text[];
 $$;
@@ -149,33 +147,67 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- 2c) Tag-system migration (v2 single-list codes → v2.2 two-dimension codes)
+-- 2c) Tag-system migration (all historical generations → v3 short tags)
 --     Idempotent: after the first run no legacy codes remain, so re-running
---     is a no-op. Mapping:
---       exam_prep → high_school_exam      late_night_study → late_night_up
---       college_life → university_grad    future_anxiety → anxious_unsure
---       friendship_crush → relationship_tangle
+--     is a no-op. Mapping highlights:
+--       exam_prep / high_school_exam / college_life / university_grad → student
+--       entry_worker / working_pro → worker          job_seeking_pivot → job_seeker
+--       caregiver_parent → caregiver                 taking_break → on_break
+--       late_night_study / late_night_up → late_night
+--       future_anxiety / anxious_unsure / burned_out / need_courage → craving_warmth
+--       friendship_crush / relationship_tangle → heartbroken
+--       just_human / small_joy → anyone
+--     Duplicates created by the merge are collapsed.
 -- ----------------------------------------------------------------------------
 update public.cards
-   set target_tags = array_replace(
+   set target_tags = (
+     select coalesce(array_agg(distinct x), '{}')
+     from unnest(
+       array_replace(
          array_replace(
            array_replace(
              array_replace(
                array_replace(
-                 target_tags,
-                 'exam_prep', 'high_school_exam'
-               ),
-               'late_night_study', 'late_night_up'
-             ),
-             'college_life', 'university_grad'
-           ),
-           'future_anxiety', 'anxious_unsure'
-         ),
-         'friendship_crush', 'relationship_tangle'
-       )
+                 array_replace(
+                   array_replace(
+                     array_replace(
+                       array_replace(
+                         array_replace(
+                           array_replace(
+                             array_replace(
+                               array_replace(
+                                 array_replace(
+                                   array_replace(
+                                     array_replace(
+                                       array_replace(
+                                         array_replace(target_tags,
+                                           'exam_prep', 'student'),
+                                         'late_night_study', 'late_night'),
+                                       'college_life', 'student'),
+                                     'future_anxiety', 'craving_warmth'),
+                                   'friendship_crush', 'heartbroken'),
+                                 'high_school_exam', 'student'),
+                               'university_grad', 'student'),
+                             'entry_worker', 'worker'),
+                           'working_pro', 'worker'),
+                         'job_seeking_pivot', 'job_seeker'),
+                       'caregiver_parent', 'caregiver'),
+                     'taking_break', 'on_break'),
+                   'just_human', 'anyone'),
+                 'burned_out', 'craving_warmth'),
+               'anxious_unsure', 'craving_warmth'),
+             'need_courage', 'craving_warmth'),
+           'late_night_up', 'late_night'),
+         'relationship_tangle', 'heartbroken'),
+       'small_joy', 'anyone'
+     ) x
+   )
  where target_tags && array[
-   'exam_prep', 'late_night_study', 'college_life',
-   'future_anxiety', 'friendship_crush'
+   'exam_prep', 'late_night_study', 'college_life', 'future_anxiety', 'friendship_crush',
+   'high_school_exam', 'university_grad', 'entry_worker', 'working_pro',
+   'job_seeking_pivot', 'caregiver_parent', 'taking_break', 'just_human',
+   'burned_out', 'anxious_unsure', 'need_courage', 'late_night_up',
+   'relationship_tangle', 'small_joy'
  ]::text[];
 
 -- ----------------------------------------------------------------------------
@@ -461,35 +493,35 @@ from (values
   (
     'To everyone staring at flashcards right now: your worth was never a grade. Breathe, drink some water, and trust the hours you already put in. You are closer than you think.',
     'A Kind Stranger',
-    array['high_school_exam','late_night_up']::text[],
+    array['student','late_night']::text[],
     'minimal-paper',
     3
   ),
   (
     'It''s 2 a.m. and your desk lamp is still on. I''ve been there too. The paragraphs will forgive you for sleeping — close the laptop, rest, and come back gentler tomorrow.',
     'A Fellow Night Owl',
-    array['late_night_up','anyone']::text[],
+    array['late_night','anyone']::text[],
     'midnight-stars',
     5
   ),
   (
     'Nobody has college life figured out — the ones who look like they do are just better at pretending. Eat something warm today, and call the friend who laughs at your jokes.',
     'A Senior Who Made It',
-    array['university_grad','relationship_tangle']::text[],
+    array['student','craving_warmth']::text[],
     'minimal-paper',
     2
   ),
   (
     'You don''t need to see the whole staircase. Everyone you admire once stood exactly where you are — unsure — and simply took one small step. That is all it ever takes.',
     'A Kind Stranger',
-    array['anxious_unsure','need_courage']::text[],
+    array['big_day_ahead','craving_warmth']::text[],
     'midnight-stars',
     4
   ),
   (
     'Courage isn''t the absence of shaky hands. Send the message. Raise your hand. Ask the question. Worst case: an awkward minute. Best case: everything changes.',
     'A Formerly Shy Kid',
-    array['need_courage','anyone']::text[],
+    array['craving_warmth','anyone']::text[],
     'minimal-paper',
     6
   )

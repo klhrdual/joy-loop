@@ -57,7 +57,7 @@ const DEMO_SEED_CARDS = [
     message:
       "To everyone staring at flashcards right now: your worth was never a grade. Breathe, drink some water, and trust the hours you already put in. You are closer than you think.",
     signature: "A Kind Stranger",
-    target_tags: ["high_school_exam", "late_night_up"],
+    target_tags: ["student", "late_night"],
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 3,
@@ -69,7 +69,7 @@ const DEMO_SEED_CARDS = [
     message:
       "It's 2 a.m. and your desk lamp is still on. I've been there too. The paragraphs will forgive you for sleeping — close the laptop, rest, and come back gentler tomorrow.",
     signature: "A Fellow Night Owl",
-    target_tags: ["late_night_up", "anyone"],
+    target_tags: ["late_night", "anyone"],
     language: "en",
     template_id: "midnight-stars",
     warmth_count: 5,
@@ -81,7 +81,7 @@ const DEMO_SEED_CARDS = [
     message:
       "Nobody has college life figured out — the ones who look like they do are just better at pretending. Eat something warm today, and call the friend who laughs at your jokes.",
     signature: "A Senior Who Made It",
-    target_tags: ["university_grad", "relationship_tangle"],
+    target_tags: ["student", "craving_warmth"],
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 2,
@@ -93,7 +93,7 @@ const DEMO_SEED_CARDS = [
     message:
       "You don't need to see the whole staircase. Everyone you admire once stood exactly where you are — unsure — and simply took one small step. That is all it ever takes.",
     signature: "A Kind Stranger",
-    target_tags: ["anxious_unsure", "need_courage"],
+    target_tags: ["big_day_ahead", "craving_warmth"],
     language: "en",
     template_id: "midnight-stars",
     warmth_count: 4,
@@ -105,7 +105,7 @@ const DEMO_SEED_CARDS = [
     message:
       "Courage isn't the absence of shaky hands. Send the message. Raise your hand. Ask the question. Worst case: an awkward minute. Best case: everything changes.",
     signature: "A Formerly Shy Kid",
-    target_tags: ["need_courage", "anyone"],
+    target_tags: ["craving_warmth", "anyone"],
     language: "en",
     template_id: "minimal-paper",
     warmth_count: 6,

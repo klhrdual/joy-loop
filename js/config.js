@@ -36,24 +36,22 @@ export const SUPABASE_ANON_KEY = "sb_publishable_NaTxBDLpKKJXZdQWE3aDTg_ilh4l6Qn
  *   3. add the key to public.allowed_tags() in supabase_setup.sql and re-run it.
  */
 export const ROLE_TAGS = [
-  "high_school_exam",
-  "university_grad",
-  "entry_worker",
-  "working_pro",
-  "job_seeking_pivot",
-  "caregiver_parent",
-  "taking_break",
-  "just_human",
+  "student",
+  "worker",
+  "freelancer",
+  "job_seeker",
+  "caregiver",
+  "on_break",
 ];
 
 export const STATE_TAGS = [
-  "burned_out",
-  "anxious_unsure",
-  "need_courage",
-  "late_night_up",
-  "relationship_tangle",
-  "small_joy",
-  "anyone", // special tag: a card for anyone
+  "big_day_ahead",
+  "just_made_it",
+  "just_failed",
+  "heartbroken",
+  "craving_warmth",
+  "late_night",
+  "anyone", // special tag: a card for anyone (Step 2 quick-select)
 ];
 
 /** Every valid tag code (roles + states) — mirrored by allowed_tags() in SQL. */
