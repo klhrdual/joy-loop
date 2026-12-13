@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <title>Stranger Card Exchange · Leave a note, get one back</title>
+    <meta
+      name="description"
+      content="Write a warm card for a stranger and instantly receive one back. No accounts, no feeds — just kind words between strangers."
+    />
+    <meta name="theme-color" content="#f7f2e9" />
+    <meta property="og:title" content="Stranger Card Exchange" />
+    <meta property="og:description" content="Leave a warm note for a stranger — receive one back." />
+    <meta property="og:type" content="website" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💌</text></svg>"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/main.css" />
+    <!-- Default card template; swapped at runtime from templates/registry.json -->
+    <link id="templateCss" rel="stylesheet" href="./templates/minimal-paper.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
+
+    <p class="demo-banner" id="demoBanner" hidden data-i18n="app.demoBanner">Demo mode.</p>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">💌</span>
+          <span class="brand-text">
+            <strong class="brand-title" data-i18n="app.title">Stranger Card Exchange</strong>
+            <span class="brand-tagline" data-i18n="app.tagline">
+              Leave a warm note for a stranger — receive one back.
+            </span>
+          </span>
+        </div>
+        <nav id="langSwitcher" class="lang-switcher" role="group" data-i18n-aria-label="lang.aria" aria-label="Language"></nav>
+      </div>
+    </header>
+
+    <main id="main" class="container">
+      <ol class="stepper" id="stepper">
+        <li class="stepper-item is-current" data-step-dot="1">
+          <span class="stepper-dot" aria-hidden="true">1</span>
+          <span data-i18n="stepper.step1">Your vibe</span>
+        </li>
+        <li class="stepper-item" data-step-dot="2">
+          <span class="stepper-dot" aria-hidden="true">2</span>
+          <span data-i18n="stepper.step2">Write</span>
+        </li>
+        <li class="stepper-item" data-step-dot="3">
+          <span class="stepper-dot" aria-hidden="true">3</span>
+          <span data-i18n="stepper.step3">Receive</span>
+        </li>
+      </ol>
+
+      <!-- ============ STEP 1 · Your Current Vibe ============ -->
+      <section class="step is-active" id="step-1" aria-labelledby="step1-title">
+        <h2 class="step-title" id="step1-title" data-i18n="step1.title">How are you, really?</h2>
+        <p class="step-subtitle" data-i18n="step1.subtitle">
+          Pick 1–3 tags that match your current vibe.
+        </p>
+        <div class="pill-group" id="vibeTags" role="group" aria-labelledby="step1-title"></div>
+        <p class="pill-counter" id="vibeCount" aria-live="polite"></p>
+        <div class="step-actions">
+          <button type="button" class="btn btn-primary btn-block" id="toStep2Btn" disabled data-i18n="step1.cta">
+            Next: write a card
+          </button>
+        </div>
+      </section>
+
+      <!-- ============ STEP 2 · Write a Card ============ -->
+      <section class="step" id="step-2" aria-labelledby="step2-title" hidden>
+        <h2 class="step-title" id="step2-title" data-i18n="step2.title">Write a card for a stranger</h2>
+        <p class="step-subtitle" data-i18n="step2.subtitle">
+          Your words will land on someone's screen exactly when they need them.
+        </p>
+
+        <div class="compose-grid">
+          <div class="compose-form">
+            <h3 class="field-title" id="step2-target-title" data-i18n="step2.targetTitle">Who is it for?</h3>
+            <div class="pill-group" id="targetTags" role="group" aria-labelledby="step2-target-title"></div>
+            <p class="field-hint" data-i18n="step2.targetHint">Pick up to 3, or just #Anyone.</p>
+
+            <h3 class="field-title" data-i18n="step2.templateTitle">Pick the paper</h3>
+            <div class="template-grid" id="templateGrid" role="radiogroup" data-i18n-aria-label="step2.templateTitle" aria-label="Card template"></div>
+
+            <div class="field">
+              <label class="field-label" for="messageInput" data-i18n="step2.messageLabel">Your message</label>
+              <div class="textarea-shell">
+                <textarea
+                  id="messageInput"
+                  rows="6"
+                  maxlength="250"
+                  placeholder="Dear stranger,…"
+                  data-i18n-placeholder="step2.messagePlaceholder"
+                ></textarea>
+                <output class="char-count" id="charCount" for="messageInput">0 / 250</output>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="signatureInput" data-i18n="step2.signatureLabel">
+                Sign as (optional)
+              </label>
+              <input
+                class="text-input"
+                id="signatureInput"
+                type="text"
+                maxlength="40"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="A Kind Stranger"
+                data-i18n-placeholder="step2.signaturePlaceholder"
+              />
+            </div>
+          </div>
+
+          <aside class="compose-preview" aria-labelledby="previewTitle">
+            <h3 class="field-title" id="previewTitle" data-i18n="step2.previewTitle">Live preview</h3>
+            <div class="card-frame" id="cardPreview">
+              <article class="card-surface" aria-label="Card preview">
+                <div class="card-body is-hint" id="previewBody"></div>
+                <div class="card-tags" id="previewTags"></div>
+                <footer class="card-foot">
+                  <span class="card-signature" id="previewSignature"></span>
+                  <span class="card-date" id="previewDate"></span>
+                </footer>
+              </article>
+            </div>
+          </aside>
+        </div>
+
+        <div class="step-actions step-actions--split">
+          <button type="button" class="btn btn-ghost" id="backToStep1Btn" data-i18n="step2.back">Back</button>
+          <button type="button" class="btn btn-primary" id="submitBtn" data-i18n="step2.cta">
+            Send it into the world
+          </button>
+        </div>
+      </section>
+
+      <!-- ============ STEP 3 · Receive a Card ============ -->
+      <section class="step" id="step-3" aria-labelledby="step3-title" hidden>
+        <h2 class="step-title" id="step3-title" data-i18n="step3.title">You've got mail!</h2>
+        <p class="step-subtitle" data-i18n="step3.subtitle">A stranger left this for someone like you.</p>
+
+        <div class="receive-area">
+          <div class="flip-stage" id="flipStage">
+            <div class="flip-inner">
+              <div class="flip-face flip-face--intro card-frame">
+                <button type="button" class="envelope-face" id="openCardBtn">
+                  <span class="envelope-emoji" aria-hidden="true">💌</span>
+                  <span class="envelope-line" data-i18n="step3.cardFor">For you</span>
+                  <span class="envelope-hint" data-i18n="step3.openHint">Tap to open</span>
+                </button>
+              </div>
+              <div class="flip-face flip-face--card card-frame">
+                <article class="card-surface" id="receivedSurface" tabindex="-1" aria-label="A card from a stranger">
+                  <div class="card-body" id="receivedBody"></div>
+                  <div class="card-tags" id="receivedTags"></div>
+                  <footer class="card-foot">
+                    <span class="card-signature" id="receivedSignature"></span>
+                    <span class="card-date" id="receivedDate"></span>
+                  </footer>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <div class="receive-empty" id="receiveEmpty" hidden>
+            <p data-i18n="step3.empty">Every matching card has been claimed.</p>
+            <button type="button" class="btn btn-ghost" id="retryBtn" data-i18n="step3.retry">Look again</button>
+          </div>
+
+          <div class="step-actions step-actions--split" id="step3Actions">
+            <button type="button" class="btn btn-ghost" id="anotherBtn" data-i18n="step3.again">Write another</button>
+            <button type="button" class="btn btn-warm" id="warmthBtn" data-i18n="step3.warmth">Send Warmth ❤️</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p data-i18n="footer.note">No accounts, no feeds. Just words between strangers.</p>
+        <p class="footer-oss">
+          <a href="./CONTRIBUTING.md" data-i18n="footer.oss">♥ Add your own card template</a>
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <noscript>
+      <p style="text-align: center; padding: 20px">
+        💌 Stranger Card Exchange needs JavaScript to run.
+      </p>
+    </noscript>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

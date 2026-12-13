@@ -1,0 +1,22 @@
+# --- Operating system ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- Logs ---
+*.log
+npm-debug.log*
+
+# --- Dependency / build output (project is zero-build; kept for safety) ---
+node_modules/
+dist/
+
+# --- Local env files ---
+.env
+.env.*

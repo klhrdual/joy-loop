@@ -1,0 +1,60 @@
+/* ==========================================================================
+   Minimal Paper — warm, quiet stationery (built-in demo template)
+   Standard classes only: .card-surface .card-body .card-signature .card-date
+   Optional: .card-tag-chip
+   This file is loaded after css/main.css, so these rules win.
+   ========================================================================== */
+
+.card-surface {
+  padding-left: 48px; /* clear of the red margin line */
+  background:
+    radial-gradient(130% 100% at 90% -20%, rgba(233, 196, 122, 0.22), transparent 55%),
+    #fdf9ee;
+  border: 1px solid #e9dcc0;
+  color: #463f32;
+  box-shadow:
+    inset 0 0 40px rgba(173, 141, 84, 0.08),
+    0 10px 26px -18px rgba(120, 92, 44, 0.5);
+}
+
+/* Faint red margin line, like a real letter pad */
+.card-surface::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 34px;
+  width: 1px;
+  background: rgba(224, 92, 82, 0.3);
+}
+
+.card-body {
+  font-family: Georgia, "Times New Roman", "Noto Serif TC", serif;
+  font-size: 1.02rem;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+}
+
+.card-signature {
+  font-family: Georgia, "Times New Roman", "Noto Serif TC", serif;
+  font-size: 1rem;
+  color: #8a5a2e;
+}
+
+.card-signature::before {
+  content: "— ";
+}
+
+.card-date {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(70, 63, 50, 0.55);
+}
+
+.card-tag-chip {
+  border: 1px solid rgba(138, 90, 46, 0.18);
+  background: rgba(138, 90, 46, 0.1);
+  color: #7c5a2f;
+}

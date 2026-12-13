@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "minimal-paper",
+      "name": "Minimal Paper",
+      "author": "joy-loop",
+      "cssPath": "./templates/minimal-paper.css",
+      "isDark": false,
+      "default": true
+    },
+    {
+      "id": "midnight-stars",
+      "name": "Midnight Stars",
+      "author": "joy-loop",
+      "cssPath": "./templates/midnight-stars.css",
+      "isDark": true
+    }
+  ]
+}
