@@ -1431,13 +1431,13 @@ function refreshSubmitButton() {
   const cooldown = cooldownRemaining();
   const canWrite = dom.messageInput.value.trim().length > 0; // audience is optional
   dom.submitBtn.disabled = cooldown > 0 || !canWrite;
-  dom.submitBtn.textContent = cooldown > 0 ? `⏳ ${cooldown}s` : t("step2.cta");
+  dom.submitBtn.textContent = cooldown > 0 ? `${cooldown}s` : t("step2.cta");
 }
 
 function refreshAnotherButton() {
   const cooldown = cooldownRemaining();
   dom.anotherBtn.disabled = cooldown > 0;
-  dom.anotherBtn.textContent = cooldown > 0 ? `⏳ ${cooldown}s` : t("step3.again");
+  dom.anotherBtn.textContent = cooldown > 0 ? `${cooldown}s` : t("step3.again");
 }
 
 function startCooldownTicker() {
